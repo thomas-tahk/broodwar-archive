@@ -1,9 +1,8 @@
 # Chief state
-Vision: docs/superpowers/specs/2026-10-09-broodwar-archive-design.md (2026-11-01: site first, restoration later; public + open to contributors; 2026-11-11: "bones not content" — build structure/tooling/contribution paths, others fill the archive)
-Phase: Review — M2 browse + contributor scaffolding, all 11 issues merged into m2-shape; PR to main https://github.com/thomas-tahk/broodwar-archive/pull/20 (needs-you)
-Report: docs/milestones/M2.md · guesses: docs/questions/M2.md · scorecard: docs/chief/scorecard.md
-Preview: https://thomas-tahk.github.io/broodwar-archive/m2-shape/
-Waiting on him: (1) Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" ON; (2) merge the M2 PR; (3) after merge, file one test submission → confirm PR opens with green CI (the only unexercised done-gate step)
-Next action after merge: run the submission half of the done-gate on main (QA files a test issue only with his OK), record escaped bugs + guesses kept in scorecard, then Shape M3
+Vision: docs/superpowers/specs/2026-10-09-broodwar-archive-design.md (2026-11-01: site first; 2026-11-11: "bones not content"; 2026-12-10: make it publishable — deep look at UI/UX + backend for long-haul scale with large video/audio; hosting choice is his)
+Phase: Shape — M3 "ship shape" (branch m3-shape). M2 merged to main 2026-11-12 (PR #20).
+In flight: research m3-media-hosting, m3-scale (synthetic 20k-match build), m3-ui-audit, 3 UI direction mockups
+Next action: fold findings into one needs-you questions issue (big design questions only) + mockups on thomas-tahk/mockups Pages
+Carried from M2: test submission on main (submission half of M2 done-gate) not yet run; escaped bugs/guesses for M2 scorecard row not recorded
 Parked by him: custom domain (2026-11-11)
-Updated: 2026-11-12
+Updated: 2026-12-10
