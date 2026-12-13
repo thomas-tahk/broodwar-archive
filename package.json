@@ -12,7 +12,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "prebuild": "node tools/catalog/validate.js"
+    "prebuild": "node tools/catalog/validate.js",
+    "bench:scale": "node tools/bench/scale.mjs"
   },
   "dependencies": {
     "ajv": "^8.20.0",
