@@ -1,6 +1,4 @@
-// Production lives at the site root or at the repo path; any deeper base is a branch preview.
-const PRODUCTION_BASES = ['/', '/broodwar-archive/'];
-
-export function isPreviewBase(base) {
-  return !PRODUCTION_BASES.includes(base);
+// Previews and superseded copies are built with SITE_NOINDEX=1 (set by the workflow, not inferred from the base).
+export function isNoindex(env = process.env) {
+  return env.SITE_NOINDEX === '1';
 }

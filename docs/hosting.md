@@ -8,7 +8,7 @@ Checked 2026-12-13. V = page opened and quoted; U = not verified from an officia
 |---|---|---|
 | Today's `dist/` (`npm run build`, measured) | 95 | 1.0 MB |
 | Full catalog (synthetic, `docs/chief/research/m3-scale.md`) | 27,795 | 486 MB |
-| Full, real-data guess | ~28k | 0.5-0.7 GB (HTML +30% for longer titles; the 1-1.5 GB estimate is higher than measured) |
+| Full, real-data guess (mine, unmeasured) | ~28k | 0.5-0.7 GB (HTML +30% for longer titles) |
 
 Planning numbers: ~28k files, ~0.5-0.7 GB, no video (links and embeds only).
 
@@ -46,8 +46,7 @@ Until the full import lands, today's 95 files fit every free tier; the $5 is onl
 |---|---|---|
 | `SITE_ORIGIN` | `https://thomas-tahk.github.io` | Used for canonical/sitemap URLs |
 | `SITE_BASE` | `/broodwar-archive/` | URL path prefix |
-
-Any base other than `/` or `/broodwar-archive/` is a preview and gets `<meta name="robots" content="noindex">`.
+| `SITE_NOINDEX` | unset | `1` adds `<meta name="robots" content="noindex">` to every page. Set it for previews. After cutover, build the github.io copy with `SITE_NOINDEX=1` or retire it, so two live copies do not compete in search. |
 
 Check a build: `SITE_ORIGIN=https://x.example SITE_BASE=/ npm run build && node tools/crawl-links.mjs dist https://x.example /`
 
@@ -55,12 +54,12 @@ Check a build: `SITE_ORIGIN=https://x.example SITE_BASE=/ npm run build && node 
 
 1. Create a Cloudflare account; subscribe to Workers Paid ($5/mo) when the site nears 20k files.
 2. Dashboard: My Profile > API Tokens > create a token with the "Edit Cloudflare Workers" template. Note the Account ID (Workers & Pages overview).
-3. GitHub repo > Settings > Secrets and variables > Actions: add secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
-4. Run the "Deploy to Cloudflare" workflow (workflow_dispatch). It builds at `/` and runs `wrangler deploy` using `wrangler.jsonc`. Note the `https://broodwar-archive.<subdomain>.workers.dev` URL from the log.
-5. Add repo variable `SITE_ORIGIN` = that URL's origin; re-run so canonical URLs match.
-6. Open the site, click through, then decide whether to retire `pages.yml` (separate change).
+3. GitHub repo > Settings > Secrets and variables > Actions > Variables: add `SITE_ORIGIN`, the origin the site will have, e.g. `https://broodwar-archive.<your-subdomain>.workers.dev` (subdomain: Workers & Pages > Account details).
+4. Same page > Secrets: add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+5. Run the "Deploy to Cloudflare" workflow (workflow_dispatch, main). It builds at `/` and runs `wrangler deploy` using `wrangler.jsonc`. If the live URL differs from `SITE_ORIGIN`, fix the variable and re-run.
+6. Click through the site, then build the github.io copy with `SITE_NOINDEX=1` or retire `pages.yml` (separate change).
 
-Until step 3 the workflow skips with a summary note. Custom domain is parked: later, add it under the Worker's Settings > Domains and set `SITE_ORIGIN` to it.
+The workflow runs on `main` only and skips with a summary note until the variable and both secrets exist. Custom domain is parked: later, add it under the Worker's Settings > Domains and set `SITE_ORIGIN` to it.
 
 ## Not verified
 

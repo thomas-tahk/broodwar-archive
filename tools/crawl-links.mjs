@@ -17,52 +17,64 @@ function targetExists(dist, relPath) {
   return fs.existsSync(path.join(full, 'index.html'));
 }
 
-function pageUrls(html) {
-  const links = [...html.matchAll(/\b(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
-  const meta = [...html.matchAll(/<(?:link[^>]*rel="canonical"[^>]*href|meta[^>]*property="og:(?:url|image)"[^>]*content)="([^"]*)"/g)].map((m) => m[1]);
-  return { links, meta };
+// canonical and og:url/og:image URLs, attributes in any order
+function metaUrls(html) {
+  const urls = [];
+  for (const [tag] of html.matchAll(/<(?:link|meta)\b[^>]*>/g)) {
+    const attr = (name) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
+    if (attr('rel') === 'canonical' && attr('href')) urls.push(attr('href'));
+    if (/^og:(url|image)$/.test(attr('property') ?? '') && attr('content')) urls.push(attr('content'));
+  }
+  return urls;
 }
 
 function checkPage(file, dist, root, base) {
   const problems = [];
+  const html = fs.readFileSync(file, 'utf8');
   const pageUrl = new URL(path.relative(dist, file).split(path.sep).join('/'), root);
-  const { links, meta } = pageUrls(fs.readFileSync(file, 'utf8'));
+  const meta = metaUrls(html);
   for (const u of meta) {
     if (!u.startsWith(root)) problems.push(`${file}: canonical/og URL not under ${root}: ${u}`);
   }
-  for (const raw of links) {
+  for (const [, raw] of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
     if (/^(?:mailto:|tel:|data:|javascript:|#)/.test(raw)) continue;
     const url = new URL(raw, pageUrl);
     if (url.origin !== new URL(root).origin) continue;
     if (!url.pathname.startsWith(base)) problems.push(`${file}: outside base: ${raw}`);
     else if (!targetExists(dist, url.pathname.slice(base.length))) problems.push(`${file}: broken: ${raw}`);
   }
-  return problems;
+  return { problems, checked: meta.length };
 }
 
 function checkSitemaps(dist, root) {
   const problems = [];
+  let checked = 0;
   for (const f of fs.readdirSync(dist).filter((n) => /^sitemap.*\.xml$/.test(n))) {
     for (const m of fs.readFileSync(path.join(dist, f), 'utf8').matchAll(/<loc>([^<]*)<\/loc>/g)) {
+      checked++;
       if (!m[1].startsWith(root)) problems.push(`${f}: sitemap URL not under ${root}: ${m[1]}`);
     }
   }
-  return problems;
+  return { problems, checked };
 }
 
 export function crawl(distDir, origin, base) {
   const dist = path.resolve(distDir);
   const root = origin + base;
   const files = htmlFiles(dist);
-  const problems = [...files.flatMap((f) => checkPage(f, dist, root, base)), ...checkSitemaps(dist, root)];
-  return { pages: files.length, problems };
+  const results = [...files.map((f) => checkPage(f, dist, root, base)), checkSitemaps(dist, root)];
+  return {
+    pages: files.length,
+    originUrlsChecked: results.reduce((n, r) => n + r.checked, 0),
+    problems: results.flatMap((r) => r.problems),
+  };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [dist, origin, base] = process.argv.slice(2);
   if (!dist || !origin || !base) { console.error('usage: crawl-links.mjs <dist> <origin> <base>'); process.exit(2); }
-  const { pages, problems } = crawl(dist, origin, base);
-  console.log(`crawled ${pages} pages, ${problems.length} problems`);
+  const { pages, originUrlsChecked, problems } = crawl(dist, origin, base);
+  console.log(`crawled ${pages} pages, ${originUrlsChecked} canonical/og/sitemap URLs checked, ${problems.length} problems`);
   for (const p of problems.slice(0, 50)) console.log(p);
   process.exit(problems.length ? 1 : 0);
 }

@@ -1,8 +1,7 @@
 name: Deploy to Cloudflare (Workers static assets)
 
-# No-op until the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID exist.
-# Set repo variable SITE_ORIGIN (e.g. https://broodwar-archive.<acct>.workers.dev) for canonical URLs.
-# See docs/hosting.md.
+# No-op until repo secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and repo variable SITE_ORIGIN
+# (e.g. https://broodwar-archive.<acct>.workers.dev) exist. See docs/hosting.md.
 on:
   push:
     branches: [main]
@@ -13,44 +12,48 @@ permissions:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-cloudflare
       cancel-in-progress: false
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Check secrets
+      - name: Check secrets and origin
         id: gate
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+          if [ "$HAS_TOKEN" = true ] && [ "$HAS_ACCOUNT" = true ] && [ -n "$SITE_ORIGIN" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "### Cloudflare deploy skipped: CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets not set (see docs/hosting.md)" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Cloudflare deploy skipped: need secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and variable SITE_ORIGIN (see docs/hosting.md)" >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/checkout@v5
         if: steps.gate.outputs.ready == 'true'
         with:
           fetch-depth: 0 # home "Latest additions" reads git dates
+          persist-credentials: false
       - uses: actions/setup-node@v5
         if: steps.gate.outputs.ready == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         if: steps.gate.outputs.ready == 'true'
       - name: Build at the site root
         if: steps.gate.outputs.ready == 'true'
         env:
           SITE_BASE: /
-          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || 'https://thomas-tahk.github.io' }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
         run: npm run build
       - name: Deploy
         if: steps.gate.outputs.ready == 'true'
-        uses: cloudflare/wrangler-action@v4
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.173.1"
           command: deploy

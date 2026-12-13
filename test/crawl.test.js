@@ -9,24 +9,24 @@ import { crawl, htmlFiles } from '../tools/crawl-links.mjs';
 const ORIGIN = 'https://example.test';
 const NOINDEX = '<meta name="robots" content="noindex"';
 
-function build(base) {
+function build(base, noindex) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-crawl-'));
   execSync(`npm run build -- --outDir ${out}`, {
     stdio: 'pipe',
-    env: { ...process.env, SITE_BASE: base, SITE_ORIGIN: ORIGIN },
+    env: { ...process.env, SITE_BASE: base, SITE_ORIGIN: ORIGIN, SITE_NOINDEX: noindex ? '1' : '' },
   });
   return out;
 }
 
-for (const [base, preview] of [['/', false], ['/broodwar-archive/', false], ['/broodwar-archive/some-branch/', true]]) {
-  test(`build at ${base}: 0 broken links, noindex only on previews`, () => {
-    const out = build(base);
+for (const [base, noindex] of [['/', false], ['/broodwar-archive/', false], ['/broodwar-archive/some-branch/', true]]) {
+  test(`build at ${base} (noindex=${noindex}): 0 broken links, robots meta only with SITE_NOINDEX=1`, () => {
+    const out = build(base, noindex);
     try {
       const { pages, problems } = crawl(out, ORIGIN, base);
       assert.ok(pages > 50);
       assert.deepEqual(problems, []);
       for (const f of htmlFiles(out)) {
-        assert.equal(fs.readFileSync(f, 'utf8').includes(NOINDEX), preview, f);
+        assert.equal(fs.readFileSync(f, 'utf8').includes(NOINDEX), noindex, f);
       }
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
@@ -34,14 +34,25 @@ for (const [base, preview] of [['/', false], ['/broodwar-archive/', false], ['/b
   });
 }
 
-test('crawler flags a broken link, an out-of-base link and a foreign canonical', () => {
+test('a preview path without SITE_NOINDEX is not noindexed', () => {
+  const out = build('/broodwar-archive/some-branch/', false);
+  try {
+    assert.ok(!fs.readFileSync(path.join(out, 'index.html'), 'utf8').includes(NOINDEX));
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('crawler flags a broken link, an out-of-base link and a foreign canonical (any attribute order)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-crawl-fake-'));
   try {
     fs.writeFileSync(path.join(dir, 'index.html'),
-      '<link rel="canonical" href="https://other.test/x/"><a href="/x/missing/">a</a><a href="/elsewhere/">b</a><a href="/x/ok/">c</a>');
+      '<link href="https://other.test/x/" rel="canonical"><a href="/x/missing/">a</a><a href="/elsewhere/">b</a><a href="/x/ok/">c</a>');
     fs.mkdirSync(path.join(dir, 'ok'));
     fs.writeFileSync(path.join(dir, 'ok', 'index.html'), '');
-    assert.equal(crawl(dir, ORIGIN, '/x/').problems.length, 3);
+    const r = crawl(dir, ORIGIN, '/x/');
+    assert.equal(r.problems.length, 3);
+    assert.equal(r.originUrlsChecked, 1);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
