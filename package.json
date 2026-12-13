@@ -12,7 +12,10 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "prebuild": "node tools/catalog/validate.js"
+    "e2e": "node test/e2e/run.cjs",
+    "e2e:install": "playwright install --with-deps chromium",
+    "prebuild": "node tools/catalog/validate.js",
+    "bench:scale": "node tools/bench/scale.mjs"
   },
   "dependencies": {
     "ajv": "^8.20.0",
