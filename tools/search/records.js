@@ -1,9 +1,9 @@
 import { bestGrade } from '../catalog/grades.js';
 import { itemYear } from '../catalog/itemYear.js';
+import { byKindDateId, shardKey } from '../../src/lib/search.js';
 
 const RACES = ['T', 'P', 'Z'];
 const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const byDateThenId = (a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.id.localeCompare(b.id);
 const refId = (refs, type) => (refs ?? []).find((r) => r.startsWith(`${type}:`))?.slice(type.length + 1) ?? null;
 /** Event id of an item: an event: ref, else the event part of any match:<event>/<match> ref. */
 const eventRefOf = (links) => {
@@ -93,13 +93,21 @@ function resolveIn(ctx, catalog, ref) {
   return record ? { type, record } : null;
 }
 
+/** Split a record list into year shards: { manifest: { labels, shards: [{key, count}] }, shards: Map(key -> records) }. */
+export function shardRecords({ records, labels }) {
+  const shards = new Map();
+  for (const r of records) shards.set(shardKey(r), [...(shards.get(shardKey(r)) ?? []), r]);
+  const keys = [...shards.keys()].sort((a, b) => (a === 'none') - (b === 'none') || a.localeCompare(b));
+  return { manifest: { labels, shards: keys.map((key) => ({ key, count: shards.get(key).length })) }, shards };
+}
+
 /** The prebuilt search data: flat record list (games first by date, then items) plus id -> display-name labels. */
 export function buildRecords(catalog) {
   const ctx = { events: byId(catalog.events), players: byId(catalog.players), maps: byId(catalog.maps), series: byId(catalog.series ?? []) };
   ctx.resolve = (ref) => resolveIn(ctx, catalog, ref);
   const games = catalog.matches.flatMap((m) => m.games.map((g) => gameRecord(m, g, ctx)));
   const items = (catalog.items ?? []).map((i) => itemRecord(i, ctx));
-  const records = [...games.sort(byDateThenId), ...items.sort(byDateThenId)];
+  const records = [...games, ...items].sort(byKindDateId);
   const labels = { player: {}, map: {}, league: {} };
   for (const r of records) {
     r.players.filter(Boolean).forEach((id) => { labels.player[id] = ctx.players.get(id)?.name ?? id; });

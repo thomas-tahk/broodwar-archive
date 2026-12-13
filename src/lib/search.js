@@ -1,5 +1,8 @@
-// Pure search over the prebuilt record list (/find/records.json). The ONLY seam the Find page uses:
-// swap the body for Pagefind later without touching the UI. No DOM, no fetch.
+// Pure search over the prebuilt record list (year shards under /find/shards/). The ONLY seam the Find page
+// uses: swap the body for Pagefind later without touching the UI. No DOM, no fetch.
+// Choice: year-sharded JSON, not Pagefind. Find needs exact facet counts over every filter at once, which
+// Pagefind's index cannot give without loading its filter data anyway; shards keep this pure function as is.
+// First paint needs the manifest plus one shard (~1/14 of the data); the other years load in the background.
 
 /** Facet name -> record field. OR within one facet, AND across facets. */
 export const FACETS = {
@@ -9,6 +12,13 @@ export const FACETS = {
 
 /** Lowercase, strip diacritics. */
 export const normalize = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Display order of the record list: games first, then items; each by date (undated last), then id. */
+export const byKindDateId = (a, b) => (a.kind === 'game' ? 0 : 1) - (b.kind === 'game' ? 0 : 1)
+  || (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.id.localeCompare(b.id);
+
+/** Shard file key of a record: its year, or "none" when undated. */
+export const shardKey = (record) => String(record.year ?? 'none');
 
 const valuesOf = (record, facet) => {
   const v = record[FACETS[facet]];
@@ -71,4 +81,15 @@ export function toParams(query, selection) {
     if (selection[facet]?.length) params.set(key, selection[facet].join(','));
   }
   return params;
+}
+
+/** The one shard to load before first paint: the newest year named in the URL, else the newest year, else the first shard. */
+export function firstShardKey(keys, namedYears = []) {
+  const newest = (list) => list.filter((k) => k !== 'none').sort((a, b) => Number(a) - Number(b)).at(-1);
+  return newest(namedYears.filter((y) => keys.includes(y))) ?? newest(keys) ?? keys[0];
+}
+
+/** Drop selected values not in `valid` (facet -> array of known values). Facets missing from `valid` are kept as is. */
+export function pruneSelection(selection, valid) {
+  return Object.fromEntries(Object.entries(selection).map(([f, vs]) => [f, f in valid ? vs.filter((v) => valid[f].includes(v)) : vs]));
 }
