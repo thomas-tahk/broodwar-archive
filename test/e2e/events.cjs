@@ -1,13 +1,13 @@
 // Manual e2e for /events/ + /series/ against the FIXTURE catalog:
 //   CATALOG_DIR=test/fixtures/catalog npm run build && npm run preview &
-//   node test/e2e-events.cjs   (SITE_URL, OUT optional)
+//   node test/e2e/events.cjs   (SITE_URL, OUT optional)
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parse } = require('yaml');
 
 // Expected values come from the fixture catalog, never hardcoded.
-const FIX = path.join(__dirname, 'fixtures/catalog');
+const FIX = path.join(__dirname, '../fixtures/catalog');
 const loadAll = (dir) => fs.readdirSync(path.join(FIX, dir)).map((f) => parse(fs.readFileSync(path.join(FIX, dir, f), 'utf8')));
 const events = loadAll('events');
 const bigEvents = events.filter((e) => e.tier === 'big');
@@ -29,7 +29,7 @@ async function noOverflow(page, label) {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
-  for (const [name, w, h] of [['375', 375, 812], ['1280', 1280, 800]]) {
+  for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const errors = [];
     page.on('console', (m) => m.type() === 'error' && !/fonts\.g|net::ERR/.test(m.text()) && errors.push(m.text()));

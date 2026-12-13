@@ -28,4 +28,4 @@ npm run validate
 npm run dev
 ```
 
-Other scripts: `npm test`, `npm run build`, `npm run preview`, `npm run e2e` (builds a small synthetic catalog, drives paging in Chromium; needs `npx playwright install chromium` once), `npm run bench:scale`. Optional: `node test/e2e-screens.cjs` takes screenshots (Playwright is a devDependency, installed by `npm install`; you may need `npx playwright install chromium` once). Screenshots go to a temp folder unless `OUT` is set.
+Other scripts: `npm test`, `npm run build`, `npm run preview`, `npm run bench:scale`. `npm run e2e` builds the real and fixture catalogs, serves `dist/` under `SITE_BASE`, and builds a small synthetic catalog big enough to page, and runs the Playwright specs in `test/e2e/` (run `npm run e2e:install` once for the browser). Screenshots go to a temp folder unless `OUT` is set. See `.claude/skills/verify/SKILL.md`.
