@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { crawl, htmlFiles } from '../tools/crawl-links.mjs';
+
+const ORIGIN = 'https://example.test';
+const NOINDEX = '<meta name="robots" content="noindex"';
+
+function build(base, noindex) {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-crawl-'));
+  execSync(`npm run build -- --outDir ${out}`, {
+    stdio: 'pipe',
+    env: { ...process.env, SITE_BASE: base, SITE_ORIGIN: ORIGIN, SITE_NOINDEX: noindex ? '1' : '' },
+  });
+  return out;
+}
+
+for (const [base, noindex] of [['/', false], ['/broodwar-archive/', false], ['/broodwar-archive/some-branch/', true]]) {
+  test(`build at ${base} (noindex=${noindex}): 0 broken links, robots meta only with SITE_NOINDEX=1`, () => {
+    const out = build(base, noindex);
+    try {
+      const { pages, problems } = crawl(out, ORIGIN, base);
+      assert.ok(pages > 50);
+      assert.deepEqual(problems, []);
+      for (const f of htmlFiles(out)) {
+        assert.equal(fs.readFileSync(f, 'utf8').includes(NOINDEX), noindex, f);
+      }
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true });
+    }
+  });
+}
+
+test('a preview path without SITE_NOINDEX is not noindexed', () => {
+  const out = build('/broodwar-archive/some-branch/', false);
+  try {
+    assert.ok(!fs.readFileSync(path.join(out, 'index.html'), 'utf8').includes(NOINDEX));
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('crawler flags a broken link, an out-of-base link and a foreign canonical (any attribute order)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-crawl-fake-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'index.html'),
+      '<link href="https://other.test/x/" rel="canonical"><a href="/x/missing/">a</a><a href="/elsewhere/">b</a><a href="/x/ok/">c</a>');
+    fs.mkdirSync(path.join(dir, 'ok'));
+    fs.writeFileSync(path.join(dir, 'ok', 'index.html'), '');
+    const r = crawl(dir, ORIGIN, '/x/');
+    assert.equal(r.problems.length, 3);
+    assert.equal(r.originUrlsChecked, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
