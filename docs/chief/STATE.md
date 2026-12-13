@@ -2,8 +2,8 @@
 Vision: docs/superpowers/specs/2026-10-09-broodwar-archive-design.md (§1 owner directions; latest 2026-12-12)
 Phase: Build — M3 (branch m3-publishable; GitHub milestone "M3 publishable site", issues #23–#34)
 Plan: docs/chief/plan-M3.md — approved 2026-12-13 (owner: M4/M5 need more talk before their build)
-Wave 1 running: #23 verify (plan 1), #24 bench (2), #25 deploy (3), #26 host (4); plan 11 done (see questions)
-Next action: review + gate + merge wave 1, then wave 2 = #27 (5), #30 (8a), #32 (9)
+Merged: #26 (plan 4), #24 (plan 2); plan 11 done. Fixing: #23 (plan 1). Building: #25 (plan 3)
+Next action: wave 2 running #27 (5), #32 (9); dispatch #30 (8a) once #23 merges
 Waiting on him: nothing
 Open questions: docs/questions/M3.md
 Carried from M2: M2 scorecard row incomplete
