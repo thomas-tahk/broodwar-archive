@@ -1,6 +1,6 @@
 // Manual e2e against the REAL catalog (default build). Local: npm run build && npm run preview, then
-//   node test/e2e-screens.cjs
-// Live preview: SITE_URL=https://thomas-tahk.github.io/broodwar-archive/m1-site/ OUT=/some/dir node test/e2e-screens.cjs
+//   node test/e2e/screens.cjs
+// Live preview: SITE_URL=https://thomas-tahk.github.io/broodwar-archive/m1-site/ OUT=/some/dir node test/e2e/screens.cjs
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 
@@ -16,7 +16,7 @@ async function overflow(page, label, width) {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
-  for (const [name, w, h] of [['375', 375, 812], ['1280', 1280, 800]]) {
+  for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const errors = [];
     page.on('console', (m) => m.type() === 'error' && !/compute-pressure/.test(m.text()) && errors.push(m.text()));
