@@ -16,6 +16,7 @@
     "bench:scale": "node tools/bench/scale.mjs"
   },
   "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "astro": "^7.4.4",
