@@ -1,8 +1,13 @@
 ---
 import { href, REPO_URL } from '../lib/catalog.js';
-import { isNoindex } from '../lib/site.js';
+import { isNoindex, absoluteUrl, describePage, SITE_NAME, SHARE_IMAGE } from '../lib/site.js';
 import '../styles/site.css';
-const { title, nav = null } = Astro.props;
+const { title, nav = null, description = null, noindex = false } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const fullTitle = `${title} · ${SITE_NAME}`;
+const desc = description ?? describePage(Astro.url.pathname, base, title);
+const canonical = absoluteUrl(Astro.site, base, Astro.url.pathname.slice(base.length).replace(/^\//, ''));
+const image = absoluteUrl(Astro.site, base, SHARE_IMAGE.path);
 const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/', 'Players', 'players'], ['maps/', 'Maps', 'maps'], ['find/', 'Find a game', 'find'], ['help-wanted/', 'Help wanted', 'help']];
 ---
 <!doctype html>
@@ -10,8 +15,27 @@ const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {isNoindex() &&<meta name="robots" content="noindex" />}
-    <title>{title} · Brood War Archive</title>
+    {(isNoindex() || noindex) &&<meta name="robots" content="noindex" />}
+    <title>{fullTitle}</title>
+    <meta name="description" content={desc} />
+    {!noindex && <link rel="canonical" href={canonical} />}
+    <link rel="icon" href={href('favicon.ico')} sizes="32x32" />
+    <link rel="icon" href={href('favicon.svg')} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={href('apple-touch-icon.png')} />
+    <meta name="theme-color" content="#07123a" />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={desc} />
+    {!noindex && <meta property="og:url" content={canonical} />}
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content={SHARE_IMAGE.width} />
+    <meta property="og:image:height" content={SHARE_IMAGE.height} />
+    <meta property="og:image:alt" content={SHARE_IMAGE.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={desc} />
+    <meta name="twitter:image" content={image} />
     <script is:inline>document.documentElement.classList.add('js')</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

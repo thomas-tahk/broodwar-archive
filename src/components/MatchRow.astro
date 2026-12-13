@@ -15,5 +15,5 @@ const videos = copyCount(match);
     <b>{scoreText(match)}</b>
     <span class={match.winner && match.winner === b.id ? 'win' : ''}>{b.name ?? 'Unknown'} <Race race={sideRace(match, 1)} /></span>
   </span>
-  <span class="info">{mapNames.length ? mapNames.join(' · ') : 'Map unknown'} <span class={`vid ${videos ? '' : 'none'}`}>{videos ? `▶ ${videos} video${videos === 1 ? '' : 's'}` : 'No video known'}</span></span>
+  <span class="info">{mapNames.length ? mapNames.join(' · ') : 'Map unknown'} <span class={`vid ${videos ? '' : 'none'}`}>{videos ? `▶ ${videos} ${videos === 1 ? 'copy' : 'copies'}` : 'No video known'}</span></span>
 </a>
