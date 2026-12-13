@@ -8,6 +8,6 @@ export default defineConfig({
   base: process.env.SITE_BASE ?? '/broodwar-archive/',
   output: 'static',
   trailingSlash: 'always',
-  // noindex builds publish no sitemap; the 404 page is not a sitemap entry.
-  integrations: process.env.SITE_NOINDEX === '1' ? [] : [sitemap({ filter: (page) => !page.endsWith('/404/') })],
+  // noindex builds publish no sitemap.
+  integrations: process.env.SITE_NOINDEX === '1' ? [] : [sitemap()],
 });

@@ -5,7 +5,7 @@ export function isNoindex(env = process.env) {
 
 export const SITE_NAME = 'Brood War Archive';
 export const SHARE_IMAGE = { path: 'og.png', width: 1200, height: 630, alt: 'Brood War Archive: every pro StarCraft: Brood War broadcast match, with the best copy of each game.' };
-export const SITE_DESCRIPTION = 'A link index of professional StarCraft: Brood War broadcasts: every event, match and game, with the best available copy of each and where to watch it.';
+export const SITE_DESCRIPTION = 'An archive of professional StarCraft: Brood War broadcasts: every event, match and game, with the best copy of each and where to watch it.';
 
 // Absolute URL for a site path ("og.png", "events/") from the configured origin + base.
 export function absoluteUrl(site, baseUrl, path = '') {
@@ -28,12 +28,4 @@ export function describePage(pathname, baseUrl, title) {
     'help-wanted': 'Games with no copy or only a poor one, and how to help fill the gaps.',
   };
   return bySection[section] ?? SITE_DESCRIPTION;
-}
-
-// Titles are data. Drop any "(...)" or ", ..." piece that looks like a result or a part range ("3-1", "parts 1-2")
-// so no head tag can leak a score once results hiding exists.
-const RESULTISH = /\d\s*[-\u2013]\s*\d|\bwon\b|\bwins?\b|\bdefeat/i;
-export function resultSafe(text) {
-  const kept = text.replace(/\s*\([^)]*\)/g, (m) => (RESULTISH.test(m) ? '' : m)).split(', ').filter((part) => !RESULTISH.test(part));
-  return kept.join(', ') || 'Brood War Archive';
 }

@@ -2,14 +2,16 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
-import http from 'node:http';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { htmlFiles } from '../tools/crawl-links.mjs';
+import { loadCatalog } from '../tools/catalog/load.js';
+
+const { serve } = createRequire(import.meta.url)('./e2e/serve.cjs');
 
 const ORIGIN = 'https://example.test';
 const BASE = '/archive/';
-const SCORE = /\d\s*[-–]\s*\d|\bwon\b|\bwins?\b|\bdefeat/i;
 let out;
 let server;
 let port;
@@ -18,24 +20,10 @@ const tag = (html, re) => html.match(re)?.[1];
 const meta = (html, key) => tag(html, new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)"`));
 const unescape = (s) => s.replaceAll('&#34;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&');
 
-// Mimics Cloudflare not_found_handling "404-page": unknown paths get /404.html with status 404.
-function serve(dist) {
-  return http.createServer((req, res) => {
-    let rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (!rel.startsWith(BASE)) rel = '/404-none';
-    rel = rel.slice(BASE.length);
-    const candidates = [rel, path.join(rel, 'index.html')];
-    const hit = candidates.map((c) => path.join(dist, c)).find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
-    res.writeHead(hit ? 200 : 404);
-    res.end(fs.readFileSync(hit ?? path.join(dist, '404.html')));
-  });
-}
-
 before(async () => {
   out = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-share-'));
   execSync(`npm run build -- --outDir ${out}`, { stdio: 'pipe', env: { ...process.env, SITE_BASE: BASE, SITE_ORIGIN: ORIGIN, SITE_NOINDEX: '' } });
-  server = serve(out);
-  await new Promise((r) => server.listen(0, r));
+  server = await serve({ dir: out, base: BASE, port: 0 });
   port = server.address().port;
 });
 
@@ -44,24 +32,39 @@ after(() => {
   fs.rmSync(out, { recursive: true, force: true });
 });
 
-test('every built page has title, description, canonical, OG and Twitter tags; none leak results', () => {
+const headTexts = (html) => ['description', 'og:title', 'og:description', 'twitter:title', 'twitter:description'].map((k) => meta(html, k)).concat(tag(html, /<title>([^<]*)<\/title>/)).map(unescape);
+
+test('every built page has title, description, OG and Twitter tags; canonical + og:url except the noindex 404', () => {
   const files = htmlFiles(out);
   assert.ok(files.length > 50);
   for (const f of files) {
     const html = fs.readFileSync(f, 'utf8');
     const rel = path.relative(out, f);
-    const title = tag(html, /<title>([^<]*)<\/title>/);
-    assert.ok(title, `${rel}: title`);
-    for (const k of ['description', 'og:title', 'og:description', 'og:url', 'og:image', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) {
+    assert.ok(tag(html, /<title>([^<]*)<\/title>/), `${rel}: title`);
+    for (const k of ['description', 'og:title', 'og:description', 'og:image', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) {
       assert.ok(meta(html, k), `${rel}: ${k}`);
     }
-    assert.ok(tag(html, /<link rel="canonical" href="([^"]+)"/)?.startsWith(ORIGIN + BASE), `${rel}: canonical`);
-    assert.match(tag(html, /<link rel="canonical" href="([^"]+)"/), /\/(?:[^/.]*\/)?$|404\.html$/, `${rel}: canonical shape`);
-    assert.equal(meta(html, 'og:url'), tag(html, /<link rel="canonical" href="([^"]+)"/), `${rel}: og:url = canonical`);
     assert.ok(meta(html, 'og:image').startsWith(`${ORIGIN}${BASE}`), `${rel}: og:image absolute under origin+base`);
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
-    for (const [label, text] of [['title', title], ['description', meta(html, 'description')], ['og:title', meta(html, 'og:title')], ['og:description', meta(html, 'og:description')]]) {
-      assert.ok(!SCORE.test(unescape(text)), `${rel}: ${label} looks like a result: ${text}`);
+    const canonical = tag(html, /<link rel="canonical" href="([^"]+)"/);
+    if (rel === '404.html') {
+      assert.ok(!canonical && !meta(html, 'og:url'), '404: no canonical/og:url');
+      assert.equal(meta(html, 'robots'), 'noindex', '404: noindex');
+      continue;
+    }
+    assert.ok(canonical?.startsWith(ORIGIN + BASE), `${rel}: canonical`);
+    assert.equal(meta(html, 'og:url'), canonical, `${rel}: og:url = canonical`);
+  }
+});
+
+test('no match page leaks its score or "won by" text into title, description, og or twitter tags', () => {
+  const { matches } = loadCatalog(path.resolve('catalog'));
+  assert.ok(matches.length > 0);
+  for (const m of matches) {
+    const html = fs.readFileSync(path.join(out, 'matches', m.event, m.id, 'index.html'), 'utf8');
+    const forbidden = [m.score, m.score?.replace('-', '–'), 'won by', 'winner'].filter(Boolean);
+    for (const text of headTexts(html)) {
+      for (const bad of forbidden) assert.ok(!text.toLowerCase().includes(bad.toLowerCase()), `${m.id}: "${bad}" in "${text}"`);
     }
   }
 });

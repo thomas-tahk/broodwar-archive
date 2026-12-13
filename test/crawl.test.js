@@ -28,6 +28,7 @@ for (const [base, noindex] of [['/', false], ['/broodwar-archive/', false], ['/b
       // canonical + og:url + og:image on every page, plus sitemap entries, all held to the configured origin+base
       assert.ok(originUrlsChecked > pages * 3 - 10, `only ${originUrlsChecked} canonical/og/sitemap URLs checked`);
       for (const f of htmlFiles(out)) {
+        if (!noindex && path.basename(f) === '404.html') continue; // the 404 page is always noindex
         assert.equal(fs.readFileSync(f, 'utf8').includes(NOINDEX), noindex, f);
       }
     } finally {
