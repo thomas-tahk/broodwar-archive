@@ -1,29 +1,37 @@
 ---
-// Plain numbered pager: Previous, page numbers, Next. Every page is reachable by ordinary links (no script).
+// Plain pager. Full: Previous, page numbers, Next. `compact` (above a list): Previous, "Page 2 of 9", Next.
+// Every page is reachable by ordinary links (no script). Previous/Next are dimmed text on the first/last page.
 import { pagerEntries, pagePath } from '../lib/paging.js';
 
-const { current, last, base, label = 'Pages' } = Astro.props;
+const { current, last, base, label = 'Pages', compact = false } = Astro.props;
 const entries = pagerEntries(current, last);
 ---
 {last > 1 && (
-  <nav class="pager" aria-label={label}>
-    {current > 1 ? <a href={pagePath(base, current - 1)} rel="prev">&larr; Previous</a> : <span class="off" aria-hidden="true">&larr; Previous</span>}
-    <ol>
-      {entries.map((e) => e === 'gap'
-        ? <li aria-hidden="true">&hellip;</li>
-        : <li>{e === current ? <span class="cur" aria-current="page">{e}</span> : <a href={pagePath(base, e)} aria-label={`Page ${e}`}>{e}</a>}</li>)}
-    </ol>
-    {current < last ? <a href={pagePath(base, current + 1)} rel="next">Next &rarr;</a> : <span class="off" aria-hidden="true">Next &rarr;</span>}
+  <nav class:list={['pager', { compact }]} aria-label={compact ? `${label}, top` : label}>
+    {current > 1 ? <a class="step" href={pagePath(base, current - 1)} rel="prev">&larr; Previous</a> : <span class="step off" aria-hidden="true">&larr; Previous</span>}
+    {compact
+      ? <span class="where">Page {current} of {last}</span>
+      : <ol>
+          {entries.map((e) => e === 'gap'
+            ? <li aria-hidden="true">&hellip;</li>
+            : <li>{e === current ? <span class="cur" aria-current="page">{e}</span> : <a href={pagePath(base, e)} aria-label={`Page ${e}`}>{e}</a>}</li>)}
+        </ol>}
+    {current < last ? <a class="step" href={pagePath(base, current + 1)} rel="next">Next &rarr;</a> : <span class="step off" aria-hidden="true">Next &rarr;</span>}
   </nav>
 )}
 <style>
   .pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .8rem;margin:1.2rem 0}
-  .pager ol{display:flex;flex-wrap:wrap;gap:.3rem;list-style:none;margin:0;padding:0}
+  .pager.compact{margin:.4rem 0 .8rem}
+  .pager ol{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem;list-style:none;margin:0;padding:0}
   .pager li{display:inline-flex}
-  .pager a,.pager .cur,.pager .off,.pager li[aria-hidden]{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 .8rem;box-sizing:border-box}
+  .pager a,.pager .cur,.pager .step,.pager li[aria-hidden]{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 .8rem;box-sizing:border-box}
   .pager a{background:var(--panel);border:2px solid var(--line);color:var(--fg);font-weight:700;text-decoration:none}
   .pager a:hover{border-color:var(--accent)}
   .pager .cur{background:var(--accent);color:#000;border:2px solid var(--accent);font-weight:800}
   .pager .off{color:var(--mute);border:2px solid transparent}
+  .pager .where{color:var(--mute);font-weight:600}
   .pager li[aria-hidden]{color:var(--mute);min-width:0;padding:0 .2rem}
+  @media (max-width:640px){
+    .pager:not(.compact) ol{order:3;flex-basis:100%}
+  }
 </style>

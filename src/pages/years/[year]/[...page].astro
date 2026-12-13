@@ -3,25 +3,27 @@
 import Base from '../../../layouts/Base.astro';
 import Pager from '../../../components/Pager.astro';
 import { href } from '../../../lib/catalog.js';
-import { timeline } from '../../../lib/home.js';
+import { timeline, capYear, yearCounts } from '../../../lib/home.js';
 import { PAGE_SIZE, rangeText } from '../../../lib/paging.js';
 
+// Only years the home page trims get a page, so every built year page is linked from home.
 export function getStaticPaths({ paginate }) {
-  return timeline().flatMap((y) => {
+  return timeline().filter((y) => capYear(y).hidden > 0).map((y) => ({ y, counts: capYear(y) })).flatMap(({ y, counts }) => {
     const entries = [...y.bands.map((e) => ({ ...e, band: true })), ...y.chips];
-    return paginate(entries, { params: { year: String(y.year ?? 'unknown') }, props: { year: y.year }, pageSize: PAGE_SIZE.years });
+    return paginate(entries, { params: { year: String(y.year ?? 'unknown') }, props: { year: y.year, counts }, pageSize: PAGE_SIZE.years });
   });
 }
-const { year, page } = Astro.props;
+const { year, counts, page } = Astro.props;
 const label = year ?? 'Year unknown';
 const bands = page.data.filter((e) => e.band);
 const chips = page.data.filter((e) => !e.band);
 ---
-<Base title={page.currentPage > 1 ? `${label} · page ${page.currentPage}` : `${label}`} nav="home">
+<Base title={page.currentPage > 1 ? `${label} · page ${page.currentPage}` : `${label}`} nav="home" description={`${label}: ${yearCounts(counts)} in the Brood War Archive.`}>
   <p class="crumbs"><a href={href('')}>&larr; Home</a></p>
   <p class="kicker">Browse by year</p>
   <h1>{label}</h1>
-  <p class="meta">{page.total} events and items{page.lastPage > 1 && <>. Showing {rangeText(page.currentPage, PAGE_SIZE.years, page.total)}</>}</p>
+  <p class="meta">{yearCounts(counts)}.{page.lastPage > 1 && <> Showing {rangeText(page.currentPage, PAGE_SIZE.years, page.total, { withTotal: false })}.</>}</p>
+  <Pager compact current={page.currentPage} last={page.lastPage} base={href(`years/${year ?? 'unknown'}/`)} label="Year pages" />
   {bands.map((b) => <a class="band" href={b.href}>{b.label}</a>)}
   {chips.length > 0 && (
     <ul class="chips">

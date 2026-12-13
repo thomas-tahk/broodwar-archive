@@ -1,5 +1,4 @@
 // Help-wanted gaps (issue #17). Pure: derived from events + matches, nothing stored.
-import { copyCount } from './catalog.js';
 
 const TIER_RANK = { big: 0, mid: 1, small: 2 };
 /** The site's one place that maps a help action to an issue template and the fields to prefill from a record ("event" or "event/match").
@@ -10,11 +9,15 @@ export const FORMS = {
   info: { template: 'submit-fix.yml', fields: (recordId) => ({ record: `${recordId.includes('/') ? 'match' : 'event'}:${recordId}` }) },
   addmatch: { template: 'submit-match.yml', fields: (recordId) => ({ event_id: split(recordId).event }) },
 };
+/** Button text per form. */
+export const FORM_LABELS = { copy: 'Add a copy', info: 'Help fill this', addmatch: 'Add a missing match' };
+const COMPLETENESS_WORDS = { stub: 'Barely filled in', partial: 'Partly filled in' };
 export const GAP_TYPES = [
-  { key: 'event', title: 'Events with missing results or details', form: 'info' },
-  { key: 'match', title: 'Matches with missing results or details', form: 'info' },
-  { key: 'nocopy', title: 'Matches with no known copy', form: 'copy' },
-  { key: 'nofields', title: 'Matches missing a date, winner or score', form: 'info' },
+  { key: 'event', title: 'Events only partly filled in', one: 'Event only partly filled in', form: 'info' },
+  { key: 'match', title: 'Matches only partly filled in', one: 'Match only partly filled in', form: 'info' },
+  { key: 'nocopy', title: 'Matches with a game that has no known copy', one: 'Match with a game that has no known copy', form: 'copy' },
+  { key: 'nofields', title: 'Matches missing a date, winner or score', one: 'Match missing a date, winner or score', form: 'info' },
+  { key: 'games', title: 'Events with games not catalogued yet', one: 'Event with games not catalogued yet', form: 'addmatch' },
 ];
 
 const unfinished = (r) => r.completeness !== 'complete';
@@ -56,13 +59,20 @@ export function helpRows(events, matches) {
     type, tier: e.tier, year: e.year, event: e.id, id: rec.id,
     recordId: rec.fullId ?? rec.id, isMatch: Boolean(rec.event), rec, detail,
   });
-  for (const e of events) if (unfinished(e)) add('event', e, e, e.completeness);
+  const gamesIn = new Map();
+  for (const m of matches) gamesIn.set(m.event, (gamesIn.get(m.event) ?? 0) + m.games.length);
+  for (const e of events) {
+    if (unfinished(e)) add('event', e, e, COMPLETENESS_WORDS[e.completeness] ?? e.completeness);
+    const short = e.expected_games != null ? e.expected_games - (gamesIn.get(e.id) ?? 0) : 0;
+    if (short > 0) add('games', e, e, `${short} expected ${short === 1 ? 'game' : 'games'} not catalogued`);
+  }
   for (const m of matches) {
     const e = byEvent.get(m.event);
     const miss = missingFields(m);
-    if (unfinished(m)) add('match', e, m, m.completeness);
+    if (unfinished(m)) add('match', e, m, COMPLETENESS_WORDS[m.completeness] ?? m.completeness);
     else if (miss.length) add('nofields', e, m, `missing ${miss.join(', ')}`);
-    if (copyCount(m) === 0 && !m.games.every((g) => g.lost)) add('nocopy', e, m, 'no copy known');
+    const bare = m.games.filter((g) => !g.lost && !(g.copies ?? []).length).length;
+    if (bare) add('nocopy', e, m, bare === m.games.length ? 'no copy known' : `${bare} of ${m.games.length} games have no copy`);
   }
   return rows.sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier] || a.year - b.year || a.recordId.localeCompare(b.recordId));
 }
@@ -91,4 +101,9 @@ export function helpByEvent(events, matches) {
   const withGaps = [...byEvent.keys()].map((id) => ({ event: byId.get(id), records: byEvent.get(id) }));
   const complete = events.filter((e) => !byEvent.has(e.id)).map((event) => ({ event, records: [] }));
   return [...withGaps, ...complete];
+}
+
+/** One event's records split into the event's own gap (or null) and its matches' gaps. */
+export function splitEventRecords(records) {
+  return { own: records.find((r) => !r.isMatch) ?? null, matches: records.filter((r) => r.isMatch) };
 }

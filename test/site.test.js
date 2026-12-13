@@ -347,8 +347,9 @@ test('help-wanted: index counts gaps and links each event; event pages list each
   await t.test('counts at top are pinned; every record is listed once', () => {
     const counts = { event: 7, match: 1, nocopy: 4, nofields: 3 }; // + home and series fixture events
     for (const [k, n] of Object.entries(counts)) has(index, `data-gap="${k}" data-count="${n}"`);
-    assert.equal(rows.length, 12); // 15 gaps; three matches have two
+    assert.equal(rows.length, 5); // matches only; the event's own gap is a note under its heading
     assert.equal(new Set(rows.map((r) => r.record)).size, rows.length);
+    assert.ok(read('help-wanted/fixture-league').includes('data-own-gap'));
   });
 
   await t.test('index links events with gaps to their help page; an event with no gaps gets the Complete chip and no help page', () => {
@@ -361,7 +362,10 @@ test('help-wanted: index counts gaps and links each event; event pages list each
 
   await t.test('each row links to its own record and prefills the form', () => {
     const byKey = (rec, tmpl) => rows.find((r) => r.record === rec)?.forms.find((f) => f.searchParams.get('template') === tmpl);
-    assert.equal(rows.find((r) => r.record === 'fixture-league').href, `${BASE}events/fixture-league/`);
+    const ownNote = read('help-wanted/fixture-league').match(/<p class="note" data-own-gap[\s\S]*?<\/p>/)[0];
+    const ownInfo = new URL(unesc(ownNote.match(/class="helpbtn" href="([^"]+)"/)[1]));
+    assert.equal(ownInfo.searchParams.get('template'), 'submit-fix.yml');
+    assert.equal(ownInfo.searchParams.get('record'), 'event:fixture-league');
     assert.equal(rows.find((r) => r.record === 'fixture-league/ro8-a-1').href, `${BASE}matches/fixture-league/ro8-a-1/`);
     const own = rows.find((r) => r.record === 'fixture-league/ro8-a-2');
     assert.equal(own.href, `${BASE}matches/fixture-league/ro8-a-2/`);
@@ -416,5 +420,22 @@ test('"What\'s missing" panel: stub event and no-copy match get prefilled links;
 
   await t.test('complete match whose games all have copies shows no panel', () => {
     assert.ok(!read('matches/fixture-league/ro8-a-1').includes('class="missing"'));
+  });
+});
+
+test('help-wanted: deleting a match from a complete event (fewer games than expected) leaves no Complete chip', async (t) => {
+  const dir = copyFixture();
+  fs.rmSync(`${dir}/matches/fixture-league/ro8-a-2.yaml`);
+  build(dir);
+  const index = read('help-wanted');
+  const row = index.match(/<li data-event="fixture-league"[^>]*>[\s\S]*?<\/li>/)[0];
+  await t.test('league row links to its help page and has no Complete chip', () => {
+    assert.ok(row.includes(`href="${BASE}help-wanted/fixture-league/"`));
+    assert.ok(!row.includes('class="done"'));
+  });
+  await t.test('the help page notes the games not catalogued and offers the add-a-match form', () => {
+    const page = read('help-wanted/fixture-league');
+    has(page, 'not catalogued');
+    has(page, 'Add a missing match');
   });
 });

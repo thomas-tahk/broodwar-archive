@@ -32,6 +32,7 @@ const base = href(`events/${event.id}/`);
   </p>
   {first && <MissingPanel record={event} matches={matches} />}
   {page.lastPage > 1 && <p class="meta" data-range>Showing matches {rangeText(page.currentPage, PAGE_SIZE.matches, page.total)}, in round order</p>}
+  <Pager compact current={page.currentPage} last={page.lastPage} base={base} label="Match pages" />
   <Season event={event} matches={page.data} final={final} />
   <Pager current={page.currentPage} last={page.lastPage} base={base} label="Match pages" />
   <GapGrid event={event} matches={page.data} all={matches} last={page.currentPage === page.lastPage} />

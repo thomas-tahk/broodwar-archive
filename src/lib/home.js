@@ -34,7 +34,13 @@ export function capYear(y) {
   const bands = y.bands.slice(0, HOME_CAP.bands);
   const chips = y.chips.slice(0, HOME_CAP.chips);
   const total = y.bands.length + y.chips.length;
-  return { ...y, bands, chips, total, hidden: total - bands.length - chips.length };
+  const nItems = y.chips.filter((c) => c.kind !== 'event').length;
+  return { ...y, bands, chips, total, nItems, nEvents: total - nItems, hidden: total - bands.length - chips.length };
+}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** "14 events and 3 articles and videos" (parts with zero are left out). Takes counts from capYear, or { nEvents, nItems }. */
+export function yearCounts({ nEvents, nItems }) {
+  return [nEvents > 0 && plural(nEvents, 'event', 'events'), nItems > 0 && plural(nItems, 'article or video', 'articles and videos')].filter(Boolean).join(' and ');
 }
 /** Page for a year's full list; unknown year is "unknown". */
 export const yearHref = (year) => href(`years/${year ?? 'unknown'}/`);

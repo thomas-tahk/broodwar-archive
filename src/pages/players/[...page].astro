@@ -13,12 +13,13 @@ export function getStaticPaths({ paginate }) {
 }
 const { page } = Astro.props;
 ---
-<Base title={page.currentPage > 1 ? `Players · page ${page.currentPage}` : 'Players'} nav="players">
+<Base title={page.currentPage > 1 ? `Players · page ${page.currentPage}` : 'Players'} nav="players" description="Every pro StarCraft: Brood War player in the archive.">
   <p class="kicker">Brood War broadcast archive</p>
   <h1>Players</h1>
   {page.total === 0 ? <p class="state">No players in the catalog yet.</p> : (
     <>
       {page.lastPage > 1 && <p class="meta" data-range>Showing {rangeText(page.currentPage, PAGE_SIZE.players, page.total)} players, A to Z</p>}
+      <Pager compact current={page.currentPage} last={page.lastPage} base={href('players/')} label="Player pages" />
       <ul class="rows">
         {page.data.map((p) => (
           <li><a class="row" href={href(`players/${p.id}/`)}>

@@ -2,19 +2,24 @@
 // Help wanted (issue #17, paged per event in #27): totals by kind of gap, then one row per event. Open an event to see its gaps.
 import Base from '../../layouts/Base.astro';
 import { events, allMatches, href } from '../../lib/catalog.js';
-import { helpRows, helpByEvent, GAP_TYPES } from '../../lib/help.js';
+import { helpRows, helpByEvent, splitEventRecords, GAP_TYPES } from '../../lib/help.js';
 
 const rows = helpRows(events, allMatches);
 const sections = GAP_TYPES.map((t) => ({ ...t, count: rows.filter((r) => r.type === t.key).length }));
 const groups = helpByEvent(events, allMatches);
-const noun = (n) => `${n} ${n === 1 ? 'record' : 'records'} with gaps`;
+const noun = (records) => {
+  const { own, matches } = splitEventRecords(records);
+  const n = matches.length;
+  const parts = [n > 0 && `${n} ${n === 1 ? 'match' : 'matches'} with gaps`, own && 'Event details incomplete'].filter(Boolean);
+  return parts.join(' · ');
+};
 ---
 <Base title="Help wanted" nav="help">
   <p class="kicker">Brood War broadcast archive</p>
   <h1>Help wanted</h1>
-  <p class="meta">Every gap is a record you can fix. Pick an event to see its gaps, open a record to see what is known, or use its button to tell us what you know. Biggest events first.</p>
+  <p class="meta">Every gap is something you can help fill. Pick an event to see what is missing. Biggest events first.</p>
   <ul class="helpcounts" aria-label="Gap totals">
-    {sections.map((s) => <li data-gap={s.key} data-count={s.count}><b>{s.count}</b> {s.title.toLowerCase()}</li>)}
+    {sections.map((s) => <li data-gap={s.key} data-count={s.count}><b>{s.count}</b> {(s.count === 1 ? s.one : s.title).toLowerCase()}</li>)}
   </ul>
   {rows.length === 0 && <p class="state">No known gaps right now. Nothing is missing from the catalog.</p>}
   <h2>Events</h2>
@@ -25,14 +30,14 @@ const noun = (n) => `${n} ${n === 1 ? 'record' : 'records'} with gaps`;
           {records.length > 0 ? (
             <a class="row" href={href(`help-wanted/${event.id}/`)}>
               <span class="when">{event.tier} · {event.year || 'Year unknown'}</span>
-              <span class="sb">{event.name}</span>
-              <span class="info">{noun(records.length)}</span>
+              <span class="sb plain">{event.name}</span>
+              <span class="info">{noun(records)}</span>
             </a>
           ) : (
             <a class="row" href={href(`events/${event.id}/`)}>
               <span class="when">{event.tier} · {event.year || 'Year unknown'}</span>
-              <span class="sb">{event.name}</span>
-              <span class="info"><span class="done">Complete</span> no gaps</span>
+              <span class="sb plain">{event.name}</span>
+              <span class="info"><span class="done">Complete</span></span>
             </a>
           )}
         </li>

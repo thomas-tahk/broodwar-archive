@@ -67,6 +67,7 @@ h2{font-size:1.8rem;color:var(--fg);margin:1.8rem 0 .6rem}
 .row:hover{background:linear-gradient(90deg,#1534b0,#0e2290)}
 .row .when{font:700 1rem "Barlow Condensed",sans-serif;color:var(--mute);text-transform:uppercase}
 .sb{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.5rem;font:700 clamp(1.1rem,5vw,1.4rem)/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.sb.plain{display:block}
 .sb>span{display:flex;align-items:center;gap:.35rem;min-width:0;overflow-wrap:normal}
 .sb>span:last-child{justify-content:flex-end;text-align:right}
 .sb b{background:#000;padding:0 .6rem;border:2px solid var(--accent);font-weight:800}
@@ -213,3 +214,5 @@ label.grp{display:block}
 .nf-actions{display:flex;flex-wrap:wrap;gap:.8rem;justify-content:center;margin:0}
 .btn.alt{background:var(--accent)}
 .btn.alt:hover{background:var(--win)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.note{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .8rem;border:2px solid var(--accent2);padding:.6rem .8rem;margin:1rem 0}

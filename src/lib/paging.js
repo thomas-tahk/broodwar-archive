@@ -9,10 +9,11 @@ export function pagerEntries(current, last) {
   return nums.flatMap((n, i) => (i > 0 && n - nums[i - 1] > 1 ? ['gap', n] : [n]));
 }
 
-/** "101–200 of 3,000" for a page of a list. */
-export function rangeText(current, size, total) {
-  const from = (current - 1) * size + 1;
-  return `${from.toLocaleString('en-US')}–${Math.min(total, current * size).toLocaleString('en-US')} of ${total.toLocaleString('en-US')}`;
+/** "101–200 of 3,000" for a page of a list; "101–200" when the total is already shown nearby. */
+export function rangeText(current, size, total, { withTotal = true } = {}) {
+  const n = (x) => x.toLocaleString('en-US');
+  const range = `${n((current - 1) * size + 1)}–${n(Math.min(total, current * size))}`;
+  return withTotal ? `${range} of ${n(total)}` : range;
 }
 
 /** URL path of page n under a base path that ends in "/": page 1 is the base itself, page 2 is "<base>2/". */

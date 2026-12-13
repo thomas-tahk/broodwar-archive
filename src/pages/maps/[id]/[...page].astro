@@ -26,7 +26,8 @@ const name = map.name ?? map.id;
   {page.total === 0
     ? <p class="state">No games recorded on this map yet.</p>
     : <>
-        {page.lastPage > 1 && <p class="meta" data-range>Showing {rangeText(page.currentPage, PAGE_SIZE.games, page.total)} games, newest event first</p>}
+        {page.lastPage > 1 && <p class="meta" data-range>Showing games {rangeText(page.currentPage, PAGE_SIZE.games, page.total, { withTotal: false })}, newest event first.</p>}
+        <Pager compact current={page.currentPage} last={page.lastPage} base={base} label="Game pages" />
         <GameList groups={groups} />
         <Pager current={page.currentPage} last={page.lastPage} base={base} label="Game pages" />
       </>}

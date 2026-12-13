@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { events, href, REPO_URL } from '../lib/catalog.js';
-import { leagueMenu, featuredCards, timeline, latestAdditions, capYear, yearHref } from '../lib/home.js';
+import { leagueMenu, featuredCards, timeline, latestAdditions, capYear, yearHref, yearCounts } from '../lib/home.js';
 
 const leagues = leagueMenu();
 const cards = featuredCards();
@@ -41,7 +41,7 @@ const latest = latestAdditions();
                   {y.chips.map((c) => <li><a href={c.href}>{c.label}<span class="mute"> · {c.kind}</span></a></li>)}
                 </ul>
               )}
-              {y.hidden > 0 && <a class="more" href={yearHref(y.year)}>See all {y.total} for {y.year ?? 'year unknown'} &rarr;</a>}
+              {y.hidden > 0 && <a class="more" href={yearHref(y.year)}>See all {yearCounts(y)} from {y.year ?? 'an unknown year'} &rarr;</a>}
             </li>
           ))}
         </ol>

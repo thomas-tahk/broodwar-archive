@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { helpRows, formUrl, missingItems, FORMS } from '../src/lib/help.js';
+import { helpRows, helpByEvent, formUrl, missingItems, FORMS } from '../src/lib/help.js';
 import { FORMS as SUBMIT_FORMS } from '../tools/submit/forms.js';
 
 test('every help form uses a real template and prefills only real field ids of it', () => {
@@ -86,4 +86,30 @@ test('a stub or partial event offers "add a missing match" even with no expected
   assert.deepEqual(missingItems(ev('e', 'big', 2000, 'partial'), [match('e', 'm')]).map((i) => i.form), ['info', 'addmatch']);
   const both = { ...ev('e', 'big', 2000, 'partial'), expected_games: 5 };
   assert.equal(missingItems(both).filter((i) => i.form === 'addmatch').length, 1);
+});
+
+test('an event with fewer games catalogued than expected_games has a gap (so no Complete chip)', () => {
+  const events = [{ ...ev('e', 'big', 2000, 'complete'), expected_games: 6 }];
+  const rows = helpRows(events, [match('e', 'm', { games: [game(1), game(1)] })]);
+  assert.deepEqual(rows.map((r) => [r.type, r.recordId, r.detail]), [['games', 'e', '4 expected games not catalogued']]);
+});
+
+test('a game with no copy inside a match whose other game has one is a gap', () => {
+  const rows = helpRows([ev('e', 'big', 2000, 'complete')], [match('e', 'm', { games: [game(1), game(0)] })]);
+  assert.deepEqual(rows.map((r) => [r.type, r.detail]), [['nocopy', '1 of 2 games have no copy']]);
+});
+
+test('helpByEvent: an event is complete (no records) only when nothing about it or its matches is missing', () => {
+  const events = [{ ...ev('whole', 'big', 2000, 'complete'), expected_games: 1 }, { ...ev('short', 'big', 2001, 'complete'), expected_games: 3 }, ev('partlyCopied', 'big', 2002, 'complete')];
+  const matches = [match('whole', 'm'), match('short', 'm'), match('partlyCopied', 'm', { games: [game(1), game(0)] })];
+  const done = helpByEvent(events, matches).filter((g) => g.records.length === 0).map((g) => g.event.id);
+  assert.deepEqual(done, ['whole']);
+});
+
+test('when helpByEvent says complete, missingItems is empty for the event and its matches', () => {
+  const e = { ...ev('e', 'big', 2000, 'complete'), expected_games: 1 };
+  const ms = [match('e', 'm')];
+  assert.equal(helpByEvent([e], ms)[0].records.length, 0);
+  assert.deepEqual(missingItems(e, ms), []);
+  assert.deepEqual(missingItems(ms[0]), []);
 });
