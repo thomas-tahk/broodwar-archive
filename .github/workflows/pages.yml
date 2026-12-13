@@ -6,13 +6,46 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches-ignore: [gh-pages]
+  # Prune a preview when its branch is deleted or its PR closes. NB: GitHub runs `delete`
+  # workflows only from the default branch, so that trigger is live once this is on main.
+  delete:
+  pull_request:
+    types: [closed]
   workflow_dispatch:
+    inputs:
+      prune_branch:
+        description: Branch whose preview to remove (leave empty to deploy this branch)
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
+  prune:
+    if: >-
+      github.event_name == 'delete' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && inputs.prune_branch != '')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - name: Remove the branch preview
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.event.ref || github.event.pull_request.head.ref || inputs.prune_branch }}
+        run: |
+          tools/deploy_pages.sh --prune "$BRANCH"
+          echo "### Pruned preview for \`$BRANCH\`" >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.prune_branch == '')
     runs-on: ubuntu-latest
     concurrency:
       group: gh-pages
