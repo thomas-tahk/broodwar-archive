@@ -133,7 +133,17 @@ const refSources = [
         link.textContent = 'Open on ' + b.dataset.site + ' \u2197';
       });
     });
-    if (games.length) select((location.hash.match(/^#game-(\d+)$/) || [])[1] || games[0].dataset.game);
+    function fromHash(scroll) {
+      var set = (location.hash.match(/^#game-(\d+)$/) || [])[1];
+      select(set || games[0].dataset.game);
+      if (!set) return;
+      var on = document.querySelector('section.game:not([hidden])');
+      if (scroll && on) on.scrollIntoView();
+    }
+    if (games.length) {
+      fromHash(true);
+      window.addEventListener('hashchange', function () { fromHash(true); });
+    }
   })();
 </script>
 </Base>

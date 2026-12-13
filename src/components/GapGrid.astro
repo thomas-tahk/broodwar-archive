@@ -9,7 +9,7 @@ import { formUrl } from '../lib/help.js';
 const { event, matches } = Astro.props;
 const cells = matches.flatMap((m) =>
   m.games.map((g) => ({
-    url: href(`matches/${m.event}/${m.id}/`),
+    url: href(`matches/${m.event}/${m.id}/#game-${g.set}`),
     copyUrl: formUrl(REPO_URL, 'copy', { recordId: m.fullId, game: g.set }),
     set: g.set,
     who: m.players.map(nameOf).join(' vs '),

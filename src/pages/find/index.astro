@@ -87,7 +87,7 @@ import { href } from '../../lib/catalog.js';
         el('span', { className: 'when' }, (r.date ? r.date.replaceAll('-', '.') : 'Date unknown'), el('br'), `${r.stage ?? 'Stage unknown'} · G${r.set}`),
         el('span', { className: 'sb' }, side(a, r.races[0], 0, true), el('b', { textContent: 'vs' }), side(b, r.races[1], 1, false)),
         el('span', { className: 'info' }, `${r.mapName ?? 'Map unknown'} `, gradeBadge(r.grade, r.copies), ' ',
-          el('span', { className: `vid ${r.copies ? '' : 'none'}`, textContent: r.copies ? `▶ ${r.copies} video${r.copies === 1 ? '' : 's'}` : 'No video known' }))));
+          el('span', { className: `vid ${r.copies ? '' : 'none'}`, textContent: r.copies ? `▶ ${r.copies} ${r.copies === 1 ? 'copy' : 'copies'}` : 'No video known' }))));
     }
 
     function itemRow(r) {
