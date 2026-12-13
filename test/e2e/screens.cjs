@@ -38,13 +38,13 @@ async function overflow(page, label, width) {
 
     await page.click('a.btn');
     await page.waitForURL('**/matches/**');
-    await page.waitForSelector('section.game:not([hidden]) iframe[src*="youtube-nocookie.com/embed/"]');
+    await page.waitForSelector('section.game:not([hidden]) .ply[data-src*="youtube-nocookie.com/embed/"]');
     await page.screenshot({ path: `${out}/match-${name}.png`, fullPage: true });
     await overflow(page, 'match', name);
     await page.click('.gs button:nth-child(2)');
-    await page.waitForSelector('section.game:not([hidden])[data-game="2"] iframe[src*="youtube-nocookie"]');
+    await page.waitForSelector('section.game:not([hidden])[data-game="2"] .ply[data-src*="youtube-nocookie"]');
     await page.click('section.game:not([hidden]) .cp button:nth-child(2)');
-    console.log(name, 'copy 2 src', await page.getAttribute('section.game:not([hidden]) iframe', 'src'));
+    console.log(name, 'copy 2 src', await page.getAttribute('section.game:not([hidden]) .ply', 'data-src'));
 
     await page.goto(`${base}find/`);
     await page.waitForSelector('#ui:not([hidden]) .frow');

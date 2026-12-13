@@ -228,13 +228,13 @@ test('fixture catalog renders everything it knows', async (t) => {
 
   await t.test('lost game shows X and lost text', () => {
     const html = read('matches/fixture-league/final');
-    has(html, 'Footage known lost.');
+    has(html, 'Footage lost');
     assert.match(html, /data-grade="X"/);
   });
 
   await t.test('game with no copy and null fields says so plainly', () => {
     const html = read('matches/fixture-league/ro8-a-2');
-    has(html, 'No copy known.');
+    has(html, 'No copy known yet');
     has(html, 'Date: Unknown');
     has(html, 'Map: Unknown');
     has(html, 'Winner: Unknown');

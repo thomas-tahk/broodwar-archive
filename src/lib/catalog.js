@@ -118,13 +118,19 @@ export function embedOf(url, segment = null) {
   let u;
   try { u = new URL(url); } catch { return null; }
   const h = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+  const start = segment ? segment.start.split(':').reduce((s, n) => s * 60 + Number(n), 0) : 0;
   const id = h === 'youtube.com' ? u.searchParams.get('v') : h === 'youtu.be' ? u.pathname.slice(1) : null;
-  if (id && /^[\w-]{11}$/.test(id)) {
-    const start = segment ? segment.start.split(':').reduce((s, n) => s * 60 + Number(n), 0) : 0;
-    return `https://www.youtube-nocookie.com/embed/${id}${start ? `?start=${start}` : ''}`;
-  }
+  if (id && /^[\w-]{11}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}${start ? `?start=${start}` : ''}`;
   const item = h === 'archive.org' && u.pathname.match(/^\/details\/([^/]+)/)?.[1];
-  return item ? `https://archive.org/embed/${item}` : null;
+  return item ? `https://archive.org/embed/${item}${start ? `?start=${start}` : ''}` : null;
+}
+
+/** Match that follows `match` in its event: date, then bracket order, then id. Dated matches never lead to undated ones. */
+export function nextMatchOf(match) {
+  const order = (a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || stageRank(stageTabOf(a)) - stageRank(stageTabOf(b)) || a.id.localeCompare(b.id);
+  const inEvent = catalog.matches.filter((m) => m.event === match.event).sort(order);
+  const next = inEvent[inEvent.findIndex((m) => m.id === match.id) + 1] ?? null;
+  return match.date && next && !next.date ? null : next;
 }
 
 /** "YouTube" or the host name, for "Open on ..." links. */
