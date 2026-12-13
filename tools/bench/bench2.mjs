@@ -1,0 +1,10 @@
+const t0 = performance.now();
+const c = await import(process.env.REPO + '/src/lib/catalog.js');
+const t1 = performance.now();
+for (const p of c.allPlayers) c.gamesOfPlayer(p.id);
+const t2 = performance.now();
+for (const m of c.allMaps) c.gamesOnMap(m.id);
+const t3 = performance.now();
+for (const e of c.events) c.matchesOf(e.id);
+const t4 = performance.now();
+console.log(JSON.stringify({ load: t1 - t0 | 0, players: t2 - t1 | 0, maps: t3 - t2 | 0, events: t4 - t3 | 0 }));
