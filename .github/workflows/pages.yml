@@ -37,7 +37,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          BRANCH: ${{ github.event.ref || github.event.pull_request.head.ref || inputs.prune_branch }}
+          BRANCH: ${{ (github.event_name == 'delete' && github.event.ref) || github.event.pull_request.head.ref || inputs.prune_branch }}
         run: |
           tools/deploy_pages.sh --prune "$BRANCH"
           echo "### Pruned preview for \`$BRANCH\`" >> "$GITHUB_STEP_SUMMARY"
