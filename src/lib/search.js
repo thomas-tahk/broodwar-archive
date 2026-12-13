@@ -82,3 +82,14 @@ export function toParams(query, selection) {
   }
   return params;
 }
+
+/** The one shard to load before first paint: the newest year named in the URL, else the newest year, else the first shard. */
+export function firstShardKey(keys, namedYears = []) {
+  const newest = (list) => list.filter((k) => k !== 'none').sort((a, b) => Number(a) - Number(b)).at(-1);
+  return newest(namedYears.filter((y) => keys.includes(y))) ?? newest(keys) ?? keys[0];
+}
+
+/** Drop selected values not in `valid` (facet -> array of known values). Facets missing from `valid` are kept as is. */
+export function pruneSelection(selection, valid) {
+  return Object.fromEntries(Object.entries(selection).map(([f, vs]) => [f, f in valid ? vs.filter((v) => valid[f].includes(v)) : vs]));
+}

@@ -4,7 +4,6 @@ import { byKindDateId, shardKey } from '../../src/lib/search.js';
 
 const RACES = ['T', 'P', 'Z'];
 const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const byDateThenId = (a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.id.localeCompare(b.id);
 const refId = (refs, type) => (refs ?? []).find((r) => r.startsWith(`${type}:`))?.slice(type.length + 1) ?? null;
 /** Event id of an item: an event: ref, else the event part of any match:<event>/<match> ref. */
 const eventRefOf = (links) => {
@@ -108,7 +107,7 @@ export function buildRecords(catalog) {
   ctx.resolve = (ref) => resolveIn(ctx, catalog, ref);
   const games = catalog.matches.flatMap((m) => m.games.map((g) => gameRecord(m, g, ctx)));
   const items = (catalog.items ?? []).map((i) => itemRecord(i, ctx));
-  const records = [...games.sort(byDateThenId), ...items.sort(byDateThenId)];
+  const records = [...games, ...items].sort(byKindDateId);
   const labels = { player: {}, map: {}, league: {} };
   for (const r of records) {
     r.players.filter(Boolean).forEach((id) => { labels.player[id] = ctx.players.get(id)?.name ?? id; });

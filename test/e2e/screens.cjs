@@ -48,7 +48,7 @@ async function overflow(page, label, width) {
 
     await page.goto(`${base}find/`);
     await page.waitForSelector('#ui:not([hidden]) .frow');
-    await page.waitForFunction(() => !/still loading/.test(document.getElementById('count').textContent)); // all year shards in
+    await page.waitForFunction(() => !/loading \d+ more/.test(document.getElementById('count').textContent)); // all year shards in
     const total = await page.locator('.frow').count();
     await page.click('#f-league button[data-value="osl"]');
     await page.click('#f-year button[data-value="2001"]');

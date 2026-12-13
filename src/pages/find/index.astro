@@ -44,6 +44,7 @@ import { href } from '../../lib/catalog.js';
 
       <h2>Results</h2>
       <p id="count" role="status" class="meta"></p>
+      <p id="waiting" class="state" role="status" hidden>No match yet. Still loading more years.</p>
       <p id="none" class="state" hidden>Nothing matches. Clear a filter or shorten the search.</p>
       <ul class="rows" id="results"></ul>
       <button type="button" class="ghost" id="more" hidden>Show more</button>
@@ -52,7 +53,7 @@ import { href } from '../../lib/catalog.js';
   </div>
 
   <script>
-    import { byKindDateId, createSearch, fromParams, toParams } from '../../lib/search.js';
+    import { byKindDateId, createSearch, firstShardKey, fromParams, pruneSelection, toParams } from '../../lib/search.js';
 
     const root = document.getElementById('find');
     const $ = (id) => document.getElementById(id);
@@ -63,7 +64,7 @@ import { href } from '../../lib/catalog.js';
     const GRADE_FACET = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost', none: 'No copy / not graded' };
     const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     let search, labels, selection = {}, shown = PAGE, last;
-    let records = [], loaded = new Set(), manifest, pending = 0;
+    let records = [], loaded = new Set(), manifest, pending = 0, firstKey = '';
 
     function el(tag, props = {}, ...kids) {
       const n = Object.assign(document.createElement(tag), props);
@@ -109,9 +110,12 @@ import { href } from '../../lib/catalog.js';
     }
     const byLabel = (pairs) => pairs.sort((x, y) => String(x[1]).localeCompare(String(y[1]), undefined, { numeric: true }));
 
+    // Selected values stay visible even when their year has not loaded yet (count 0 until it does).
+    const withSelected = (facet, counts) => [...new Set([...Object.keys(counts[facet]), ...(selection[facet] ?? [])])];
+
     function fillChips(facet, counts, labelOf) {
-      const pairs = byLabel(Object.keys(counts[facet]).map((v) => [v, labelOf(v)]));
-      $(`f-${facet}`).replaceChildren(...pairs.map(([v, l]) => chip(facet, v, l, counts[facet][v])));
+      const pairs = byLabel(withSelected(facet, counts).map((v) => [v, labelOf(v)]));
+      $(`f-${facet}`).replaceChildren(...pairs.map(([v, l]) => chip(facet, v, l, counts[facet][v] ?? 0)));
     }
 
     function fillMatrix(counts) {
@@ -131,9 +135,9 @@ import { href } from '../../lib/catalog.js';
     function fillPlayers(counts) {
       const sel = $('f-player');
       const current = (selection.player ?? [])[0] ?? '';
-      const opts = byLabel(Object.keys(counts.player).map((id) => [id, labels.player[id] ?? id]));
+      const opts = byLabel(withSelected('player', counts).map((id) => [id, labels.player[id] ?? id]));
       sel.replaceChildren(el('option', { value: '', textContent: 'Any player' }),
-        ...opts.map(([id, name]) => el('option', { value: id, textContent: `${name} (${counts.player[id]})`, selected: id === current })));
+        ...opts.map(([id, name]) => el('option', { value: id, textContent: `${name} (${counts.player[id] ?? 0})`, selected: id === current })));
     }
 
     // Redrawing replaces the buttons; put keyboard focus back on the same control.
@@ -148,10 +152,16 @@ import { href } from '../../lib/catalog.js';
       if (key) document.querySelector(key)?.focus();
     }
 
+    function loadingNote() {
+      if (!pending) return '';
+      return `. Showing ${firstKey} first, loading ${pending} more ${pending === 1 ? 'year' : 'years'}; the list will fill in and re-order`;
+    }
+
     function render() {
       const q = $('q').value;
       const { results, counts } = (last = search(q, selection));
-      $('count').textContent = `${results.length} ${results.length === 1 ? 'result' : 'results'}${pending ? ` so far, still loading ${pending} more ${pending === 1 ? 'year' : 'years'}` : ''}`;
+      const noun = results.length === 1 ? 'result' : 'results';
+      $('count').textContent = `${results.length} ${noun}${loadingNote()}`;
       fillMatrix(counts);
       fillChips('kind', counts, (k) => (k === 'game' ? 'Games' : cap(k)));
       fillChips('year', counts, (y) => y);
@@ -160,7 +170,8 @@ import { href } from '../../lib/catalog.js';
       fillChips('map', counts, (m) => labels.map[m] ?? m);
       fillChips('grade', counts, (g) => GRADE_FACET[g] ?? g);
       fillPlayers(counts);
-      $('none').hidden = results.length !== 0;
+      $('none').hidden = results.length !== 0 || pending > 0;
+      $('waiting').hidden = results.length !== 0 || pending === 0;
       $('results').replaceChildren(...results.slice(0, shown).map((r) => (r.kind === 'game' ? gameRow(r) : itemRow(r))));
       $('more').hidden = results.length <= shown;
       $('more').textContent = `Show more (${results.length - shown} left)`;
@@ -195,39 +206,44 @@ import { href } from '../../lib/catalog.js';
     };
     const fail = (text) => { $('failed').querySelector('p').textContent = text; $('failed').hidden = false; };
 
-    // Fetch the shards not yet loaded; resolves to how many failed. Records stay in display order.
-    async function loadShards(keys) {
-      const todo = keys.filter((k) => !loaded.has(k));
-      const got = await Promise.allSettled(todo.map(async (k) => [k, await getJson(`${root.dataset.shards}${k}.json`)]));
-      const ok = got.filter((g) => g.status === 'fulfilled').map((g) => g.value);
-      ok.forEach(([k, list]) => { loaded.add(k); records = records.concat(list); });
-      if (ok.length) { records.sort(byKindDateId); search = createSearch(records); }
-      return got.length - ok.length;
-    }
-
-    // Years named in the URL first, else the newest year; the rest follow once something is on screen.
-    function firstKeys(start) {
-      const all = manifest.shards.map((s) => s.key);
-      const wanted = (start.selection.year ?? []).filter((y) => all.includes(y));
-      const newest = all.filter((k) => k !== 'none').slice(-1);
-      return wanted.length ? wanted : newest.length ? newest : all.slice(0, 1);
+    // Fetch one shard and apply it at once; resolves to true when it landed.
+    async function loadShard(key) {
+      if (loaded.has(key)) return true;
+      try {
+        const list = await getJson(`${root.dataset.shards}${key}.json`);
+        loaded.add(key);
+        records = records.concat(list).sort(byKindDateId);
+        search = createSearch(records);
+        return true;
+      } catch { return false; }
     }
 
     async function loadRest() {
       const rest = manifest.shards.map((s) => s.key).filter((k) => !loaded.has(k));
       pending = rest.length;
       draw();
-      const failed = await loadShards(rest);
-      pending = 0;
+      const landed = await Promise.all(rest.map(async (k) => {
+        const ok = await loadShard(k);
+        pending -= 1;
+        if (ok) draw();
+        return ok;
+      }));
+      const failed = landed.filter((ok) => !ok).length;
       if (failed) fail(`${failed} ${failed === 1 ? 'year' : 'years'} of the catalog could not be loaded, so results may be incomplete. This is not an empty result.`);
-      else pruneStaleSelection();
+      else selection = pruneSelection(selection, knownValues());
+      pending = 0;
       draw();
     }
 
-    // Drop URL values the catalog doesn't have (stale or hand-edited links) so they can't silently hide everything.
-    function pruneStaleSelection() {
+    // Values the manifest can vouch for before every year is in: year keys, and players, maps, leagues from labels.
+    const manifestValues = () => ({
+      year: manifest.shards.map((s) => s.key),
+      player: Object.keys(manifest.labels.player), map: Object.keys(manifest.labels.map), league: Object.keys(manifest.labels.league),
+    });
+    // After a full load every facet can be checked against the records themselves.
+    function knownValues() {
       const known = search('', {}).counts;
-      selection = Object.fromEntries(Object.entries(selection).map(([f, vs]) => [f, vs.filter((v) => v in known[f])]));
+      return Object.fromEntries(Object.keys(known).filter((f) => f !== 'total').map((f) => [f, Object.keys(known[f])]));
     }
 
     async function load() {
@@ -237,7 +253,8 @@ import { href } from '../../lib/catalog.js';
       try {
         manifest ??= await getJson(root.dataset.manifest);
         if (manifest.shards.length === 0) { $('loading').hidden = true; $('empty').hidden = false; return; }
-        if (await loadShards(firstKeys(start))) throw new Error('shard');
+        firstKey = firstShardKey(manifest.shards.map((s) => s.key), start.selection.year);
+        if (!(await loadShard(firstKey))) throw new Error('shard');
       } catch {
         $('loading').hidden = true;
         fail('The catalog list could not be loaded, so nothing can be searched right now. This is not an empty result.');
@@ -245,7 +262,7 @@ import { href } from '../../lib/catalog.js';
       }
       labels = manifest.labels;
       $('loading').hidden = true;
-      selection = start.selection;
+      selection = pruneSelection(start.selection, manifestValues());
       $('q').value = start.query;
       $('ui').hidden = false;
       if (!wired) { wire(); wired = true; }

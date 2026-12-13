@@ -12,10 +12,7 @@ Features as a user names them, where they live in `src/`, and the e2e spec that 
 | Players index and a player page (games, items) | `/players/`, `/players/<id>/` | `src/pages/players/`, `Race.astro` | `screens`, `items`, `shoot` |
 | Maps index and a map page | `/maps/`, `/maps/<id>/` | `src/pages/maps/` | `screens`, `shoot` |
 | Items (interviews, articles) | `/items/<id>/` | `src/pages/items/[id].astro`, `ItemList.astro` | `items` |
-| Find a game: text search, league/year/map/matchup chips, shareable URL | `/find/` | `src/pages/find/index.astro`, `find/manifest.json.js`, `find/shards/[key].json.js`, `src/lib/search.js` | `screens`, `find`, `shoot` |
-|   (Find index choice) | | Year-sharded JSON, not Pagefind: Find needs exact facet counts across every filter, which Pagefind's index can't supply without loading its filter data anyway. | |
-|   | | First paint = manifest + newest year (or the URL's years); other years load after. At full size one year is about 1/14 of the 1.9 MB gz. | |
-|   | | Swap point: `src/lib/search.js` (pure) and `loadShards` in the Find page script. | |
+| Find a game: text search, league/year/map/matchup chips, shareable URL | `/find/` | `src/pages/find/index.astro`, `find/manifest.json.js`, `find/shards/[key].json.js`, `src/lib/search.js` | `screens`, `find`, `shoot`. Index choice (year shards, not Pagefind): see the comment in `src/lib/search.js`. |
 | Help wanted: gaps with submit links | `/help-wanted/` | `src/pages/help-wanted.astro`, `src/lib/help.js` | none yet |
 | Site chrome: nav, footer, fonts, base-path links | every page | `src/layouts/Base.astro`, `src/styles/site.css`, `catalog.js` `href()` | `shoot` (any base) |
 | Submit a record (issue templates) | GitHub, not the site | `tools/submit/` | `npm test` |
