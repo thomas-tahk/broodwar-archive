@@ -64,7 +64,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           folder="${BRANCH//\//-}"
-          if [ "$folder" = main ]; then base=/broodwar-archive/; else base="/broodwar-archive/$folder/"; fi
+          if [ "$folder" = main ]; then base=/broodwar-archive/; else base="/broodwar-archive/$folder/"; export SITE_NOINDEX=1; fi
           SITE_BASE="$base" npm run build
       - name: Publish to gh-pages
         env:

@@ -25,6 +25,7 @@ test('pages.yml deploys every branch except gh-pages, and prunes on delete / PR 
 test('pages.yml builds under the branch path and publishes dist to gh-pages', () => {
   const cmds = runs(workflow('pages.yml')).join('\n');
   assert.match(cmds, /SITE_BASE="\$base" npm run build/);
+  assert.match(cmds, /else base="[^"]*"; export SITE_NOINDEX=1; fi/);
   assert.match(cmds, /tools\/deploy_pages\.sh "\$BRANCH" dist/);
 });
 
