@@ -32,7 +32,7 @@ const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : 'Map unknown');
                 ? <b class={game.winner === focus ? 'win' : undefined}>{result(game)}</b>
                 : <span>{game.winner ? `${nameOf(game.winner)} won` : 'Result unknown'}</span>}
               <GradeBadge grade={bestGrade(game)} none={(game.copies ?? []).length === 0} />
-              <a href={href(`matches/${match.event}/${match.id}/`)}>Open match</a>
+              <a href={href(`matches/${match.event}/${match.id}/#game-${game.set}`)}>Open match</a>
             </span>
           </li>
         );

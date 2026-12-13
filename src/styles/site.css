@@ -206,3 +206,10 @@ label.grp{display:block}
 .helpbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 1rem;border:2px solid var(--accent);color:var(--fg);font-weight:700;text-decoration:none}
 .helpbtn:hover{background:var(--accent);color:#000}
 .helpbtn:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+/* 404 */
+.nf{margin:2rem 0;padding:2rem 1rem;text-align:center;background:linear-gradient(100deg,#0a1a5a,#1830b8 60%,#0a1a5a);border-top:4px solid var(--accent);border-bottom:4px solid var(--accent2)}
+.nf h1{font-size:clamp(3rem,14vw,7rem)}
+.nf-lead{font-size:1.15rem;max-width:32rem;margin:.6rem auto 1.2rem}
+.nf-actions{display:flex;flex-wrap:wrap;gap:.8rem;justify-content:center;margin:0}
+.btn.alt{background:var(--accent)}
+.btn.alt:hover{background:var(--win)}

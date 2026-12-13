@@ -65,3 +65,5 @@ The workflow runs on `main` only and skips with a summary note until the variabl
 
 - Wrangler config keys were read from the configuration docs; `wrangler.jsonc` and the `cloudflare/wrangler-action@v4` inputs (`apiToken`, `accountId`, `command`) were not run, since there is no account.
 - Netlify file limits; Vercel Hobby commercial terms; Cloudflare Workers account-level request limits for non-asset traffic (none expected).
+
+Share and search basics (all URLs from `SITE_ORIGIN` + `SITE_BASE`): every page gets title, description, canonical, OG and Twitter tags (`src/layouts/Base.astro`, wording in `src/lib/site.js`); `og.png`, favicons regenerate with `node tools/share/gen-assets.mjs`; `robots.txt` is disallow-all with `SITE_NOINDEX=1` (and no sitemap), otherwise allows and points at `sitemap-index.xml`. Crawlers only honour `robots.txt` at the domain root, so it only matters once the site is served at `/`.

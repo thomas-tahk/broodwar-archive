@@ -22,10 +22,13 @@ for (const [base, noindex] of [['/', false], ['/broodwar-archive/', false], ['/b
   test(`build at ${base} (noindex=${noindex}): 0 broken links, robots meta only with SITE_NOINDEX=1`, () => {
     const out = build(base, noindex);
     try {
-      const { pages, problems } = crawl(out, ORIGIN, base);
+      const { pages, problems, originUrlsChecked } = crawl(out, ORIGIN, base);
       assert.ok(pages > 50);
       assert.deepEqual(problems, []);
+      // canonical + og:url + og:image on every page, plus sitemap entries, all held to the configured origin+base
+      assert.ok(originUrlsChecked > pages * 3 - 10, `only ${originUrlsChecked} canonical/og/sitemap URLs checked`);
       for (const f of htmlFiles(out)) {
+        if (!noindex && path.basename(f) === '404.html') continue; // the 404 page is always noindex
         assert.equal(fs.readFileSync(f, 'utf8').includes(NOINDEX), noindex, f);
       }
     } finally {
