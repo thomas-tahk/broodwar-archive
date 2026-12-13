@@ -19,7 +19,8 @@ const IGNORED = /compute-pressure/;
 async function discover(page, site) {
   const href = (sel) => page.locator(sel).first().getAttribute('href').then((h) => new URL(h, page.url()).href);
   await page.goto(site);
-  const event = await href('.years a.band');
+  const sky = page.locator('.years a.band[href*="2001-sky-osl"]'); // that event's final has a video embed
+  const event = await (await sky.count() ? sky : page.locator('.years a.band')).first().getAttribute('href').then((h) => new URL(h, page.url()).href);
   await page.goto(event);
   const match = await href('a.btn');
   const player = await (async () => { await page.goto(`${site}players/`); return href('a.row'); })();
@@ -37,6 +38,7 @@ async function shoot(browser, [width, height], pages) {
     errors.length = 0;
     const res = await page.goto(url);
     await page.waitForLoadState('networkidle').catch(() => {});
+    if (name === 'match') await page.waitForSelector('section.game:not([hidden]) iframe', { timeout: 15000 });
     const file = path.join(out, `${name}-${width}.png`);
     await page.screenshot({ path: file, fullPage: true });
     const { sw, iw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));

@@ -21,7 +21,10 @@ function serve({ dir = 'dist', base = '/', port = 0 } = {}) {
   const trimmed = base.replace(/^\/+|\/+$/g, '');
   const prefix = trimmed ? `/${trimmed}/` : '/';
   const server = http.createServer((req, res) => {
-    const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let url;
+    try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); return res.end('bad request'); }
+    const isBareDir = url.startsWith(prefix) && !url.endsWith('/') && !path.extname(url) && resolveFile(root, url.slice(prefix.length) + '/index.html');
+    if (isBareDir) { res.writeHead(301, { location: url + '/' }); return res.end(); }
     const file = url.startsWith(prefix) ? resolveFile(root, url.slice(prefix.length)) : null;
     if (!file) {
       const notFound = resolveFile(root, '404.html');
