@@ -29,7 +29,7 @@ async function assertGame4(page, label, shot) {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
-  for (const [name, w, h] of [['375', 375, 812], ['1280', 1280, 900]]) {
+  for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const errors = [];
     page.on('console', (m) => m.type() === 'error' && !/compute-pressure/.test(m.text()) && errors.push(m.text()));
@@ -49,6 +49,8 @@ async function assertGame4(page, label, shot) {
     await page.goto(`${base}find/`);
     await page.waitForSelector('#ui:not([hidden]) .frow');
     await page.fill('#q', 'garimto boxer');
+    await page.waitForFunction(() => document.querySelectorAll('#results .frow').length > 0
+      && [...document.querySelectorAll('#results .frow')].every((r) => /garimto|boxer/i.test(r.textContent)));
     const findLink = page.locator(`#results a[href$="${target}"]`);
     if ((await findLink.count()) === 0) fail(`${name} Find: no game-4 link`);
     else { await findLink.first().click(); await assertGame4(page, `${name} find`, `${out}/find-${name}.png`); }

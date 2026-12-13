@@ -121,6 +121,7 @@ const refSources = [
         g.hidden = !on;
         if (on) load(g);
       });
+      return found;
     }
     pickers.forEach(function (b) { b.addEventListener('click', function () { select(b.dataset.game); history.replaceState(null, '', '#game-' + b.dataset.game); }); });
     document.querySelectorAll('.cp button').forEach(function (b) {
@@ -133,16 +134,16 @@ const refSources = [
         link.textContent = 'Open on ' + b.dataset.site + ' \u2197';
       });
     });
-    function fromHash(scroll) {
-      var set = (location.hash.match(/^#game-(\d+)$/) || [])[1];
-      select(set || games[0].dataset.game);
-      if (!set) return;
-      var on = document.querySelector('section.game:not([hidden])');
-      if (scroll && on) on.scrollIntoView();
+    function fromHash() {
+      var hash = location.hash;
+      var set = (hash.match(/^#game-(\d+)$/) || [])[1];
+      if (hash && !set) return;
+      var found = select(set || games[0].dataset.game);
+      if (set && found) document.querySelector('section.game:not([hidden])').scrollIntoView();
     }
     if (games.length) {
-      fromHash(true);
-      window.addEventListener('hashchange', function () { fromHash(true); });
+      fromHash();
+      window.addEventListener('hashchange', fromHash);
     }
   })();
 </script>

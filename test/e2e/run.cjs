@@ -1,5 +1,5 @@
 // `npm run e2e`: build each catalog, serve dist/ under the base path, run the specs against it.
-//   real catalog    -> screens.cjs, items.cjs
+//   real catalog    -> screens.cjs, items.cjs, deeplinks.cjs
 //   fixture catalog -> events.cjs
 // Env: SITE_BASE (default /broodwar-archive/), E2E_ONLY=screens|items|deeplinks|events, OUT (screenshot dir).
 const { spawn, spawnSync } = require('node:child_process');
