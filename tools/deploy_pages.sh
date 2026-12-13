@@ -27,6 +27,7 @@ fi
 src_sha="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 folder="${branch//\//-}"
 [ $prune = 0 ] || [ "$folder" != main ] || { echo "refusing to prune main" >&2; exit 1; }
+case "$folder" in ""|.|..|.git) echo "invalid branch name for a preview folder: '$branch'" >&2; exit 1 ;; esac
 verb=Deploy; [ $prune = 0 ] || verb=Prune
 work="$(mktemp -d)"
 trap 'rm -rf "$work" "$work.fatal"' EXIT
@@ -82,9 +83,15 @@ remote_has_gh_pages() {
   case $rc in 0) return 0 ;; 2) return 1 ;; *) echo "ls-remote failed (exit $rc)" >&2; exit 1 ;; esac
 }
 
+# Names safe to rm -rf at the top of $work.
+safe_names() { grep -v '^$' | grep -vxE '\.|\.\.|\.git|\.nojekyll|.*/.*' || true; }
 copy_build() {
   if [ "$folder" = main ]; then
-    # root: replace top-level files only, keep branch folders
+    # root: replace main's own entries wholesale (old list + incoming), keep branch folders.
+    # cp -a alone would leave a same-named preview's or a dropped file inside main's folders.
+    local name
+    while IFS= read -r name; do rm -rf "${work:?}/$name" || return 1; done \
+      < <( { [ ! -f "$work/.main-paths" ] || cat "$work/.main-paths"; ls -A "$build_dir"; } | safe_names )
     find "$work" -maxdepth 1 -type f ! -name .nojekyll -delete || return 1
     cp -a "$build_dir"/. "$work"/ || return 1
   else
@@ -96,15 +103,20 @@ copy_build() {
 
 # Apply the change to $work. Returns 3 when the deploy is skipped (size guard).
 apply_change() { # $1 = live branches
+  if [ $prune = 1 ] && [ ! -f "$work/.main-paths" ]; then
+    fatal "refusing to prune: gh-pages has no .main-paths yet (main has not deployed with the new script)"; return 1
+  fi
   guard_folder "$1" || return 1
   if [ $prune = 1 ]; then
+    [ -d "$work/$folder" ] || { echo "no preview for $folder"; return 0; }
     rm -rf "${work:?}/$folder" || return 1
+    [ -z "${GITHUB_OUTPUT:-}" ] || echo "removed=true" >> "$GITHUB_OUTPUT"
     return 0
   fi
   local decision notice
   decision="$(node "$here/pages_budget.mjs" "$work" "$folder" "$build_dir")" || return 1
   if [ "$(json_field "$decision" deploy)" != true ]; then
-    notice="$(json_field "$decision" notice)"
+    notice="$(json_field "$decision" notice) The previous copy of this preview, if any, stays live."
     echo "$notice"
     [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "### :warning: $notice" >> "$GITHUB_STEP_SUMMARY"
     [ -z "${GITHUB_OUTPUT:-}" ] || echo "skipped=true" >> "$GITHUB_OUTPUT"
@@ -120,6 +132,7 @@ apply_change() { # $1 = live branches
 attempt() {
   local has_remote=0 old_sha="" rc=0 live
   remote_has_gh_pages && has_remote=1
+  if [ $prune = 1 ] && [ $has_remote = 0 ]; then echo "no gh-pages branch: nothing to prune"; return 0; fi
   rm -rf "$work"; mkdir -p "$work" || return 1
   git init -q "$work" || return 1
   g remote add target "$remote" || return 1

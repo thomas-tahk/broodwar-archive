@@ -40,7 +40,7 @@ jobs:
           BRANCH: ${{ (github.event_name == 'delete' && github.event.ref) || github.event.pull_request.head.ref || inputs.prune_branch }}
         run: |
           tools/deploy_pages.sh --prune "$BRANCH"
-          echo "### Pruned preview for \`$BRANCH\`" >> "$GITHUB_STEP_SUMMARY"
+          [ "$(grep -c '^removed=true$' "$GITHUB_OUTPUT")" = 0 ] || echo "### Pruned preview for \`$BRANCH\`" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     if: >-

@@ -238,6 +238,7 @@ test('size-skipped preview exits 0, writes the summary notice and skipped=true, 
       GITHUB_OUTPUT: output,
     });
     assert.match(out, /Preview for `big` skipped/);
+    assert.match(out, /previous copy of this preview, if any, stays live/);
     assert.match(fs.readFileSync(summary, 'utf8'), /^### :warning: Preview for `big` skipped/);
     assert.match(fs.readFileSync(output, 'utf8'), /^skipped=true$/m);
     assert.deepEqual(f.files(), ['.main-paths', '.nojekyll', 'index.html']);
@@ -278,5 +279,99 @@ test('dirBytes sums file sizes recursively', () => {
     assert.equal(dirBytes(path.join(d, 'missing')), 0);
   } finally {
     fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
+// gh-pages as the old script left it: main's files at the root, no .main-paths
+function legacyGhPages(f) {
+  const work = path.join(f.root, 'legacy');
+  fs.mkdirSync(path.join(work, 'players'), { recursive: true });
+  fs.writeFileSync(path.join(work, 'index.html'), 'm');
+  fs.writeFileSync(path.join(work, 'players', 'index.html'), 'p');
+  sh(`git init -q ${work}`);
+  sh(`git -C ${work} add -A`);
+  sh(`git -C ${work} -c user.name=t -c user.email=t@t commit -qm legacy`);
+  sh(`git -C ${work} push -q ${f.remote} HEAD:refs/heads/gh-pages`);
+  return sh(`git --git-dir=${f.remote} rev-parse gh-pages`).trim();
+}
+
+test('prune refuses on a gh-pages without .main-paths and leaves it unchanged', () => {
+  const f = fixture();
+  try {
+    f.branches('main');
+    const before = legacyGhPages(f);
+    const r = f.runFail('--prune players');
+    assert.match(r.out, /no \.main-paths/);
+    assert.doesNotMatch(r.out, /attempt 1 failed/);
+    assert.equal(sh(`git --git-dir=${f.remote} rev-parse gh-pages`).trim(), before);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('main deploy leaves no stale files: same-named preview extras and files main dropped', () => {
+  const f = fixture();
+  try {
+    f.branches('main', 'maps');
+    const mk = (name, files) => {
+      const d = path.join(f.root, name);
+      for (const [rel, body] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true });
+        fs.writeFileSync(path.join(d, rel), String(body));
+      }
+      return d;
+    };
+    f.run(`main ${mk('m1', { 'index.html': 1, 'players/a.html': 1, 'players/b.html': 1 })}`);
+    f.run(`maps ${mk('p1', { 'index.html': 1, 'extra/secret.html': 1 })}`);
+    assert.ok(f.files().includes('maps/extra/secret.html'));
+    f.run(`main ${mk('m2', { 'index.html': 2, 'players/a.html': 2, 'maps/index.html': 2 })}`);
+    assert.deepEqual(f.files(), ['.main-paths', '.nojekyll', 'index.html', 'maps/index.html', 'players/a.html']);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('prune with no gh-pages branch is a no-op that creates nothing', () => {
+  const f = fixture();
+  try {
+    f.branches('main');
+    f.run('--prune feat/x');
+    assert.equal(sh(`git --git-dir=${f.remote} for-each-ref refs/heads/gh-pages`).trim(), '');
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('invalid preview names fail fast without retrying', () => {
+  const f = fixture();
+  try {
+    f.branches('main');
+    f.run(`main ${f.build('a', 'm')}`);
+    for (const bad of ['.', '..', '.git']) {
+      const r = f.runFail(`--prune ${bad}`);
+      assert.match(r.out, /invalid branch name/);
+      assert.doesNotMatch(r.out, /attempt 1 failed/);
+    }
+    assert.equal(f.runFail(`'' ${f.build('b', 'x')}`).status, 1);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('prune reports removed=true only when a preview was removed', () => {
+  const f = fixture();
+  try {
+    f.branches('main', 'feat/x');
+    f.run(`main ${f.build('a', 'm')}`);
+    f.run(`feat/x ${f.build('b', 'x')}`);
+    f.branches('main');
+    const out1 = path.join(f.root, 'o1');
+    f.run('--prune feat/x', { GITHUB_OUTPUT: out1 });
+    assert.match(fs.readFileSync(out1, 'utf8'), /^removed=true$/m);
+    const out2 = path.join(f.root, 'o2');
+    f.run('--prune feat/x', { GITHUB_OUTPUT: out2 });
+    assert.ok(!fs.existsSync(out2) || !/removed=true/.test(fs.readFileSync(out2, 'utf8')));
+  } finally {
+    cleanup(f);
   }
 });
