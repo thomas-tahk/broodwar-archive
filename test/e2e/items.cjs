@@ -1,10 +1,10 @@
 // Manual e2e against the REAL catalog: open an item page from a player page at 375 and 1280.
-// Local: npm run build && npm run preview, then  SITE_URL=http://localhost:4321/broodwar-archive/ node test/e2e-items.cjs
+// Local: npm run build && npm run preview, then  SITE_URL=http://localhost:4321/broodwar-archive/ node test/e2e/items.cjs
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 
 const base = (process.env.SITE_URL || 'http://localhost:4321/broodwar-archive/').replace(/\/?$/, '/');
-const out = process.env.OUT || require('node:path').join(require('node:os').tmpdir(), 'bw-screens'); // OUT=docs/milestones/m2-screens to refresh the committed shots
+const out = process.env.OUT || require('node:path').join(require('node:os').tmpdir(), 'bw-screens'); // OUT=<dir> to keep the screenshots
 
 async function openItemFromAPlayer(page) {
   await page.goto(`${base}players/`);
@@ -23,7 +23,7 @@ async function openItemFromAPlayer(page) {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
-  for (const [name, w, h] of [['375', 375, 812], ['1280', 1280, 800]]) {
+  for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const errors = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

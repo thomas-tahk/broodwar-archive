@@ -3,4 +3,6 @@ dist/
 .astro/
 test-results/
 playwright-report/
-.claude/
+.claude/*
+!.claude/skills/
+verify-out*/
