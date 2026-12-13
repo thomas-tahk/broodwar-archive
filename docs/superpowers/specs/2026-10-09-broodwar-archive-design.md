@@ -10,6 +10,15 @@ North star: **restoration / preservation — the bits are the point.** The catal
 
 **Owner direction 2026-11-11:** this project builds the **bones, not the content**: structure, pages, tooling and contribution paths so others can flesh out the archive. Cataloging here is limited to seed records that prove each feature works; filling the archive is the contributors' job. Plan milestones accordingly.
 
+**Owner direction 2026-12-12 (issue #21, answered in chat):**
+- **Model: Wikipedia + a place to watch/obtain every game.** No chat, comments or forums (non-goal).
+- **The archive holds its own copy of everything** so availability never depends on someone else's service; he'll pay for backups. Replaces "link only, never host video" (README, footer). Default policy (mine, reversible): every file stored privately (masters + backups); a file is served publicly from our storage when no official copy is live, and automatically when a linked official copy disappears. Per-file `rights`/`public` flags make widening this a data change, not a rebuild.
+- **archive.org is not the default public host** (its rules bar post-1963 TV you don't own); kept for audio/lost/public-domain only.
+- **Look = A, broadcast desk** (what M1/M2 already started); finer UI/UX nuances to iterate later.
+- **Spoilers: results shown by default; an obvious, remembered site-wide toggle hides them.** (Old games: spoilers matter less.)
+- **Contributor file uploads are the end goal**, but need a moderation + security design first; until then contributors submit links/info and maintainers ingest files.
+- **Independent hosting, no upfront cost:** pay-as-you-go only, costs scale with content. Media storage independent of the site host.
+
 ## 2. Scope
 
 | In | Out (for now) |

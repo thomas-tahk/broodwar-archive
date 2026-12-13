@@ -1,9 +1,11 @@
 # Chief state
-Vision: docs/superpowers/specs/2026-10-09-broodwar-archive-design.md (2026-11-01: site first; 2026-11-11: "bones not content"; 2026-12-10: make it publishable — deep look at UI/UX + backend for long-haul scale with large video/audio; hosting choice is his)
-Phase: Shape — M3 "ship shape" (branch m3-shape). M2 merged to main 2026-11-12 (PR #20).
-Research done: docs/chief/research/m3-media-hosting.md, m3-scale.md, m3-ui-audit.md; findings + 3 looks at https://thomas-tahk.github.io/mockups/broodwar-archive/21/
-Next action: on his reply, write vision delta into the spec, then Plan M3 (plan page + cross-check)
-Waiting on him: 6 questions https://github.com/thomas-tahk/broodwar-archive/issues/21
-Carried from M2: test submission on main (submission half of M2 done-gate) not yet run; escaped bugs/guesses for M2 scorecard row not recorded
+Vision: docs/superpowers/specs/2026-10-09-broodwar-archive-design.md (§1 owner directions; latest 2026-12-12 = Wikipedia + watch; archive holds own copy of everything; look A; results shown, toggle hides; uploads end goal; independent pay-as-you-go host)
+Phase: Plan — M3 "publishable site" (branch m3-shape). Plan draft: docs/chief/plan-M3.md (M3–M5 milestones + M3 issues)
+Research: docs/chief/research/m3-media-hosting.md, m3-scale.md, m3-ui-audit.md, m3-prior-art.md
+Cross-check: Codex review DONE (12 findings, not yet folded: preview budget impossible at 1.46 GB → pick preview strategy; search payload budget; /players/ pagination; wave-2 file ownership; split #8 and #10; wider spoiler check; playback checks; hosting/share false positives; M4 automatic fallback + ingest; M5 negative cases; README/spec policy text). Fable review: re-run if lost.
+Next action: fold both reviews into plan-M3.md (rejections listed at bottom), render plan page to thomas-tahk/mockups/broodwar-archive/plan-m3/, one needs-you approval item
+Waiting on him: nothing yet
+Carried from M2: test submission on main (plan issue #11); M2 scorecard row incomplete
+Leftover: worktree .claude/worktrees/agent-ade34d4a1f119c763 (removal was permission-denied)
 Parked by him: custom domain (2026-11-11)
-Updated: 2026-12-10
+Updated: 2026-12-12
