@@ -102,7 +102,7 @@ test('fixture catalog renders everything it knows', async (t) => {
         const row = html.split(`class="row" href="${BASE}matches/${m.event}/${m.id}/"`)[1]?.split('</a>')[0];
         assert.ok(row, `no link for ${m.fullId}`);
         const n = m.games.reduce((k, g) => k + g.copies.length, 0);
-        assert.ok(row.includes(n ? `${n} video` : 'No video known'), `${m.fullId} video count`);
+        assert.ok(row.includes(n ? `${n} cop${n === 1 ? 'y' : 'ies'}` : 'No video known'), `${m.fullId} video count`);
       }
     }
   });
@@ -149,12 +149,12 @@ test('fixture catalog renders everything it knows', async (t) => {
     // Same-year events order by latest match date (zeta 2001-09 > cup 2001-03), not by id.
     // An undated event from a later year (2002) still comes first: year wins over date.
     assert.deepEqual(groups, ['Fixture Future 2002', 'Fixture Zeta 2001','Fixture Cup 2001', 'Fixture League 2000']);
-    has(html, `href="${BASE}matches/fixture-cup/semi/"`);
-    has(html, `href="${BASE}matches/fixture-league/final/"`);
-    has(html, `href="${BASE}matches/fixture-league/ro8-a-1/"`);
+    has(html, `href="${BASE}matches/fixture-cup/semi/#game-`);
+    has(html, `href="${BASE}matches/fixture-league/final/#game-`);
+    has(html, `href="${BASE}matches/fixture-league/ro8-a-1/#game-`);
     has(html, 'Games (8)');
     const rows = html.split('<li class="grow">').slice(1);
-    const rowOf = (href) => rows.find((r) => r.includes(`href="${BASE}${href}/"`));
+    const rowOf = (href) => rows.find((r) => r.includes(`href="${BASE}${href}/#game-`));
     assert.match(rowOf('matches/fixture-cup/semi'), /<b>Loss<\/b>[\s\S]*data-grade="C"/);
     assert.match(rowOf('matches/fixture-league/ro8-a-1'), /<b class="win">Win<\/b>[\s\S]*data-grade="A"/);
     assert.match(html, /<b>Loss<\/b>\s*<span class="grade" data-grade="X">Footage lost/);
@@ -205,8 +205,8 @@ test('fixture catalog renders everything it knows', async (t) => {
 
   await t.test('map page lists its games and items; sparse pages say so', () => {
     const two = read('maps/map-two');
-    has(two, `href="${BASE}matches/fixture-cup/semi/"`);
-    has(two, `href="${BASE}matches/fixture-league/final/"`);
+    has(two, `href="${BASE}matches/fixture-cup/semi/#game-`);
+    has(two, `href="${BASE}matches/fixture-league/final/#game-`);
     has(two, `href="${BASE}players/alpha/"`);
     has(two, 'Games (2)');
     has(two, 'No items linked yet');
