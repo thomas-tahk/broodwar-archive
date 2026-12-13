@@ -1,4 +1,4 @@
-// Deep links: a game-4 link from each source opens that game with its copy selected (real catalog).
+// Deep links (the Player is a facade: the selected copy is the .ply's data-src until a tap mounts the iframe): a game-4 link from each source opens that game with its copy selected (real catalog).
 //   SITE_URL, OUT optional. Match under test: 2001-sky-osl/final (Bo5, 2 copies per game).
 const { chromium } = require('playwright');
 const fs = require('node:fs');
@@ -15,10 +15,10 @@ const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
 
 async function assertGame4(page, label, shot) {
   await page.waitForURL(/\/matches\/2001-sky-osl\/final\/#game-4$/);
-  await page.waitForSelector('section.game[data-game="4"]:not([hidden]) iframe[src*="youtube-nocookie.com/embed/"]');
+  await page.waitForSelector('section.game[data-game="4"]:not([hidden]) .ply[data-src*="youtube-nocookie.com/embed/"]');
   const visible = await page.locator('section.game:not([hidden])').evaluateAll((n) => n.map((s) => s.dataset.game));
   const pressed = await page.locator('.gs button[aria-pressed="true"]').evaluateAll((n) => n.map((b) => b.dataset.game));
-  const src = await page.getAttribute('section.game[data-game="4"] iframe', 'src');
+  const src = await page.getAttribute('section.game[data-game="4"] .ply', 'data-src');
   const copy = await page.locator('section.game[data-game="4"] .cp button[aria-pressed="true"]').evaluateAll((n) => n.map((b) => b.dataset.embed));
   const ok = visible.join() === '4' && pressed.join() === '4' && src.includes(want) && copy.length === 1 && copy[0] === src;
   console.log(label, 'active', visible, 'picker', pressed, 'src has', want, src.includes(want), 'copy selected', copy.length);
@@ -57,7 +57,7 @@ async function assertGame4(page, label, shot) {
 
     // Hash change on an already-open page, then back.
     await page.goto(`${base}matches/2001-sky-osl/final/#game-1`);
-    await page.waitForSelector('section.game[data-game="1"]:not([hidden]) iframe[src]');
+    await page.waitForSelector('section.game[data-game="1"]:not([hidden]) .ply[data-src]');
     await page.evaluate(() => { location.hash = '#game-4'; });
     await assertGame4(page, `${name} hashchange`);
     await page.goBack();

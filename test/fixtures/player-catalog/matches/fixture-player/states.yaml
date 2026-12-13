@@ -1,0 +1,80 @@
+# Test fixture — fictional. Bo5: 1 YouTube (2 copies, one with a segment), 2 archive.org, 3 external-only, 4 no copy, 5 lost.
+id: states
+event: fixture-player
+stage: Final
+group: null
+date: 2003-01-01
+format: Bo5
+players: [alpha, bravo]
+winner: alpha
+score: "3-2"
+games:
+  - set: 1
+    map: map-one
+    races: [T, P]
+    winner: alpha
+    lost: false
+    copies:
+      - url: https://www.youtube.com/watch?v=AAAAAAAAAAA
+        kind: ogn-official
+        title: fixture part 1
+        uploader: Example TV
+        resolution: 480p
+        fps: 30
+        grade: B
+        grade_note: clean re-encode
+        segment: {start: "00:10:00", end: "00:32:00"}
+      - url: https://www.youtube.com/watch?v=BBBBBBBBBBB
+        kind: fan-upload
+        title: null
+        uploader: somefan
+        resolution: 360p
+        fps: 30
+        grade: C
+        grade_note: soft
+        segment: null
+  - set: 2
+    map: map-two
+    races: [P, Z]
+    winner: bravo
+    lost: false
+    copies:
+      - url: https://archive.org/details/fixture-item
+        kind: other
+        title: fixture archive item
+        uploader: null
+        resolution: 480p
+        fps: 30
+        grade: B
+        grade_note: null
+        segment: null
+  - set: 3
+    map: map-one
+    races: [T, T]
+    winner: alpha
+    lost: false
+    copies:
+      - url: https://example.com/video/external-3
+        kind: fan-upload
+        title: null
+        uploader: null
+        resolution: null
+        fps: null
+        grade: null
+        grade_note: null
+        segment: null
+  - set: 4
+    map: map-two
+    races: [Z, P]
+    winner: bravo
+    lost: false
+    copies: []
+  - set: 5
+    map: map-one
+    races: [null, null]
+    winner: alpha
+    lost: true
+    copies: []
+sources:
+  - url: https://example.com/fixture-player/bracket
+completeness: complete
