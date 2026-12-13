@@ -1,5 +1,6 @@
 ---
 import { href, REPO_URL } from '../lib/catalog.js';
+import { isNoindex } from '../lib/site.js';
 import '../styles/site.css';
 const { title, nav = null } = Astro.props;
 const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/', 'Players', 'players'], ['maps/', 'Maps', 'maps'], ['find/', 'Find a game', 'find'], ['help-wanted/', 'Help wanted', 'help']];
@@ -9,6 +10,7 @@ const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {isNoindex() &&<meta name="robots" content="noindex" />}
     <title>{title} · Brood War Archive</title>
     <script is:inline>document.documentElement.classList.add('js')</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
