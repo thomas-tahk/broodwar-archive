@@ -67,6 +67,19 @@ async function drive(browser, w, h) {
   await page.close();
 }
 
+// Up next: third place leads to the final; the final (last dated match) offers no match, never an undated one.
+async function upNext(browser) {
+  const page = await browser.newPage();
+  await page.goto(`${base}matches/2001-sky-osl/third/`);
+  const href = await page.getAttribute('section.game:not([hidden]) .un-match', 'href');
+  if (!/matches\/2001-sky-osl\/final\/$/.test(href)) fail(`third -> ${href}, want final`);
+  await page.goto(base + MATCH);
+  const text = (await page.locator('section.game:not([hidden]) .upnext').innerText()).replace(/\s+/g, ' ');
+  console.log('final up next ->', text);
+  if (!/Last match in 2001 SKY OSL/i.test(text) || (await page.locator('section.game:not([hidden]) a.un-match[href*="/matches/"]').count())) fail(`final offers a next match: ${text}`);
+  await page.close();
+}
+
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
@@ -74,6 +87,7 @@ async function drive(browser, w, h) {
     await measureBeforeTap(browser, w, h);
     await drive(browser, w, h);
   }
+  await upNext(browser);
   await browser.close();
   console.log(process.exitCode ? 'player FAILED' : 'player ok', out);
 })();

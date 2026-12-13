@@ -30,6 +30,11 @@ async function drive(browser, w, h) {
   await page.goto(`${base}matches/fixture-player/states/`);
   const shot = (name) => page.screenshot({ path: `${out}/${name}-${w}.png`, fullPage: true });
 
+  // Player comes straight after the hero: the first game's player starts above the fold at 375.
+  const top = await page.locator(`${game(1)} .ply`).evaluate((n) => n.getBoundingClientRect().top + scrollY);
+  console.log(w, 'player top', Math.round(top));
+  if (w === 375 && top > 520) fail(`${w}: player starts at y=${Math.round(top)}`);
+
   // 1: tap loads the copy at its segment start (00:10:00 = 600 s); switching to the whole upload drops the start.
   await page.click(`${game(1)} .play`);
   const src = await page.getAttribute(`${game(1)} iframe`, 'src');
@@ -38,7 +43,7 @@ async function drive(browser, w, h) {
   await page.click(`${game(1)} .cp button:nth-child(2)`);
   const whole = await page.getAttribute(`${game(1)} iframe`, 'src');
   if (!/embed\/BBBBBBBBBBB/.test(whole) || /start=/.test(whole)) fail(`${w}: whole-upload copy wrong: ${whole}`);
-  await expectText(page, `${w} up next (game 1)`, `${game(1)} .upnext`, /Up next.*Game 2 · Map Two.*No later match in Fixture Player States 2003/);
+  await expectText(page, `${w} up next (game 1)`, `${game(1)} .upnext`, /Up next.*Game 2 · Map Two.*Last match in Fixture Player States 2003\..*Back to Fixture Player States 2003/);
   if (await page.locator(`${game(1)} .upnext a.un-game[href="#game-2"]`).count() !== 1) fail(`${w}: up next link to game 2 missing`);
   await shot('state-youtube');
 
@@ -46,23 +51,26 @@ async function drive(browser, w, h) {
   await open(page, 2);
   await expectText(page, `${w} game 2 facade`, `${game(2)} .play`, /Game 2 · Map Two.*Plays from archive\.org/);
   await page.click(`${game(2)} .play`);
-  if ((await page.getAttribute(`${game(2)} iframe`, 'src')) !== 'https://archive.org/embed/fixture-item') fail(`${w}: archive.org embed wrong`);
+  if (!(await page.evaluate(() => document.activeElement?.tagName === 'IFRAME'))) fail(`${w}: focus not moved to the player after play`);
+  if ((await page.getAttribute(`${game(2)} iframe`, 'src')) !== 'https://archive.org/embed/fixture-item?start=90') fail(`${w}: archive.org embed wrong`);
   await shot('state-archive');
 
   // 3: external-only copy cannot play here and says where it does.
   await open(page, 3);
   await expectText(page, `${w} game 3 external`, `${game(3)} .ext`, /Plays on example\.com, not here.*Open it on example\.com/);
+  if ((await page.getAttribute(`${game(3)} .ext a.pbtn-link`, 'href')) !== 'https://example.com/video/external-3') fail(`${w}: external panel lacks its open link`);
   if (await page.locator(`${game(3)} .play`).isVisible()) fail(`${w}: external-only game shows a play button`);
   if ((await page.getAttribute(`${game(3)} [data-openlink]`, 'href')) !== 'https://example.com/video/external-3') fail(`${w}: external open link wrong`);
   await shot('state-external');
 
   // 4 and 5: designed empty states, each with an add-a-copy path.
   await open(page, 4);
-  await expectText(page, `${w} game 4 none`, `${game(4)} .ply`, /No copy known yet.*Nobody has logged a place to watch game 4/);
-  if (await page.locator(`${game(4)} .ply a[href*="copy"]`).count() !== 1) fail(`${w}: no-copy state lacks its add-a-copy link`);
+  await expectText(page, `${w} game 4 none`, `${game(4)} .ply`, /No copy known yet.*No one has added a link for game 4 yet\./);
+  const adds = await page.locator('a', { hasText: 'Add a copy of game 4' }).count();
+  if (adds !== 1) fail(`${w}: expected one "Add a copy of game 4" button (What's missing owns it), found ${adds}`);
   await shot('state-none');
   await open(page, 5);
-  await expectText(page, `${w} game 5 lost`, `${game(5)} .ply`, /Footage lost.*No known recording of game 5 survives/);
+  await expectText(page, `${w} game 5 lost`, `${game(5)} .ply`, /Footage lost.*No known recording of game 5 survives\./);
   await expectText(page, `${w} up next (last game)`, `${game(5)} .upnext`, /That was the last game of this match/);
   await shot('state-lost');
 

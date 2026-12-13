@@ -23,6 +23,9 @@ async function assertGame4(page, label, shot) {
   const ok = visible.join() === '4' && pressed.join() === '4' && src.includes(want) && copy.length === 1 && copy[0] === src;
   console.log(label, 'active', visible, 'picker', pressed, 'src has', want, src.includes(want), 'copy selected', copy.length);
   if (!ok) fail(`${label}: game 4 not active with its copy selected`);
+  await page.click('section.game[data-game="4"] .play');
+  const framed = await page.getAttribute('section.game[data-game="4"] iframe', 'src');
+  if (!framed.startsWith(src)) fail(`${label}: tapped iframe ${framed} is not the selected copy ${src}`);
   if (shot) await page.screenshot({ path: shot });
 }
 
@@ -32,6 +35,7 @@ async function assertGame4(page, label, shot) {
   for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const errors = [];
+    await page.route(/youtube-nocookie\.com/, (r) => r.fulfill({ contentType: 'text/html', body: '<p>stub</p>' }));
     page.on('console', (m) => m.type() === 'error' && !/compute-pressure/.test(m.text()) && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(String(e)));
     const follow = async (label, url, locate) => {

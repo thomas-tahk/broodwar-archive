@@ -47,7 +47,7 @@ games:
         fps: 30
         grade: B
         grade_note: null
-        segment: null
+        segment: {start: "00:01:30", end: "00:20:00"}
   - set: 3
     map: map-one
     races: [T, T]

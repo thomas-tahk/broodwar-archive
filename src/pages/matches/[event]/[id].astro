@@ -8,7 +8,8 @@ import Player from '../../../components/Player.astro';
 import Race from '../../../components/Race.astro';
 import ItemList from '../../../components/ItemList.astro';
 import Sources from '../../../components/Sources.astro';
-import { allMatches, events, maps, playerOf, hasPlayer, host, href, COPY_KINDS, nameOf, stageOf } from '../../../lib/catalog.js';
+import { allMatches, events, maps, playerOf, hasPlayer, host, href, embedOf, COPY_KINDS, nameOf, stageOf, nextMatchOf } from '../../../lib/catalog.js';
+import { missingItems } from '../../../lib/help.js';
 import { bestGrade } from '../../../../tools/catalog/grades.js';
 
 export function getStaticPaths() {
@@ -23,8 +24,8 @@ const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : 'Unknown');
 const mapVersion = (g) => (g.map ? maps.get(g.map)?.version ?? null : null);
 const winnerName = (g) => (g.winner ? playerOf(g.winner).name ?? 'Unknown' : 'Unknown');
 const kindName = (c) => COPY_KINDS[c.kind] ?? c.kind;
-const inEvent = allMatches.filter((m) => m.event === match.event).sort((x, y) => (x.date ?? '9999').localeCompare(y.date ?? '9999') || x.id.localeCompare(y.id));
-const nextMatch = inEvent[inEvent.findIndex((m) => m.id === match.id) + 1] ?? null;
+const nextMatch = nextMatchOf(match);
+const listedAsMissing = new Set(missingItems(match).filter((i) => i.form === 'copy').map((i) => i.game));
 const refSources = [
   ...sides.map((p) => ({ label: `Player ${p.name ?? p.id}`, sources: p.sources, fieldSources: p.field_sources })),
   ...[...new Set(match.games.map((g) => g.map).filter(Boolean))].map((id) => ({ label: `Map ${maps.get(id)?.name ?? id}`, sources: maps.get(id)?.sources, fieldSources: maps.get(id)?.field_sources })),
@@ -35,16 +36,15 @@ const refSources = [
   <MatchHero match={match} />
   <p class="meta">Date: {match.date ?? 'Unknown'} · Format: {match.format ?? 'Unknown'} · <span class="res">Result: {match.winner ? `${playerOf(match.winner).name ?? 'Unknown'} won${match.score ? ` (${match.score})` : ''}` : 'Unknown'}</span></p>
 
-  <MissingPanel record={match} />
-
   <div class="watchgrid">
     <div class="stage">
+      <h2 class="sr">Watch</h2>
       {match.games.map((g, i) => {
         const copies = g.copies ?? [];
         const nextGame = match.games[i + 1];
         return (
           <section class="game" id={`game-${g.set}`} data-game={g.set} aria-label={`Game ${g.set}`}>
-            <Player match={match} game={g} mapName={mapName(g)} />
+            <Player match={match} game={g} mapName={mapName(g)} offerAdd={!listedAsMissing.has(g.set)} />
             <header>
               <h3>Game {g.set}</h3>
               <span class="mono">Map: {g.map && maps.has(g.map) ? <a href={href(`maps/${g.map}/`)}>{mapName(g)}</a> : mapName(g)}{mapVersion(g) && ` (${mapVersion(g)})`}</span>
@@ -59,10 +59,10 @@ const refSources = [
                 : <span class="un-end">That was the last game of this match.</span>}
               {nextMatch
                 ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}>Next match: {nextMatch.players.map((id) => nameOf(id)).join(' vs ')} · {stageOf(nextMatch)}</a>
-                : <a class="un-match" href={href(`events/${match.event}/`)}>No later match in {event?.name ?? match.event}. Back to the event</a>}
+                : <><span class="un-end">Last match in {event?.name ?? match.event}.</span> <a class="un-match" href={href(`events/${match.event}/`)}>Back to {event?.name ?? match.event}</a></>}
             </nav>
             {copies.length > 0 && (
-              <details class="cdet">
+              <details class="cdet" open={!copies.some((c) => embedOf(c.url, c.segment))}>
                 <summary>Copy details ({copies.length})</summary>
                 <ul class="copies">
                   {copies.map((c) => (
@@ -97,6 +97,7 @@ const refSources = [
       </div>
     </aside>
   </div>
+  <MissingPanel record={match} />
   <QualityLegend />
   <ItemList ref={`match:${match.event}/${match.id}`} />
   <Sources sources={match.sources} fieldSources={match.field_sources} />
