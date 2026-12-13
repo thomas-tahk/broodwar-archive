@@ -1,5 +1,6 @@
 import { bestGrade } from '../catalog/grades.js';
 import { itemYear } from '../catalog/itemYear.js';
+import { byKindDateId, shardKey } from '../../src/lib/search.js';
 
 const RACES = ['T', 'P', 'Z'];
 const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -91,6 +92,14 @@ function resolveIn(ctx, catalog, ref) {
   const id = rest.join(':');
   const record = type === 'event' ? ctx.events.get(id) : type === 'match' ? catalog.matches.find((m) => `${m.event}/${m.id}` === id) : null;
   return record ? { type, record } : null;
+}
+
+/** Split a record list into year shards: { manifest: { labels, shards: [{key, count}] }, shards: Map(key -> records) }. */
+export function shardRecords({ records, labels }) {
+  const shards = new Map();
+  for (const r of records) shards.set(shardKey(r), [...(shards.get(shardKey(r)) ?? []), r]);
+  const keys = [...shards.keys()].sort((a, b) => (a === 'none') - (b === 'none') || a.localeCompare(b));
+  return { manifest: { labels, shards: keys.map((key) => ({ key, count: shards.get(key).length })) }, shards };
 }
 
 /** The prebuilt search data: flat record list (games first by date, then items) plus id -> display-name labels. */

@@ -48,6 +48,7 @@ async function assertGame4(page, label, shot) {
     await follow('event gap grid', 'events/2001-sky-osl/', (p) => p.locator(`.gapgrid a.gcell[href$="${target}"]`));
     await page.goto(`${base}find/`);
     await page.waitForSelector('#ui:not([hidden]) .frow');
+    await page.waitForFunction(() => !/still loading/.test(document.getElementById('count').textContent)); // all year shards in
     await page.fill('#q', 'garimto boxer');
     await page.waitForFunction(() => document.querySelectorAll('#results .frow').length > 0
       && [...document.querySelectorAll('#results .frow')].every((r) => /garimto|boxer/i.test(r.textContent)));

@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..', '..');
 const base = process.env.SITE_BASE ?? '/broodwar-archive/';
 const only = process.env.E2E_ONLY;
 const SUITES = [
-  { catalog: 'catalog', label: 'real catalog', specs: ['screens', 'items', 'deeplinks'] },
+  { catalog: 'catalog', label: 'real catalog', specs: ['screens', 'items', 'deeplinks', 'find'] },
   { catalog: 'test/fixtures/catalog', label: 'fixture catalog', specs: ['events'] },
 ];
 

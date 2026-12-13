@@ -1,5 +1,5 @@
 ---
-// Find: text box + filters over the prebuilt record list (records.json). All logic lives in
+// Find: text box + filters over the prebuilt year shards (find/shards/). All logic lives in
 // src/lib/search.js; this page only draws the shell and the script below wires it to the DOM.
 import Base from '../../layouts/Base.astro';
 import QualityLegend from '../../components/QualityLegend.astro';
@@ -10,7 +10,7 @@ import { href } from '../../lib/catalog.js';
   <h1>Find</h1>
   <noscript><p class="state">Search needs JavaScript. Browse by season from the home page instead.</p></noscript>
 
-  <div id="find" class="js-only" data-json={href('find/records.json')} data-base={href('')}>
+  <div id="find" class="js-only" data-manifest={href('find/manifest.json')} data-shards={href('find/shards/')} data-base={href('')}>
     <p id="loading" class="state" role="status">Loading the catalog…</p>
     <div id="failed" class="state" role="alert" hidden>
       <p>The catalog list could not be loaded, so nothing can be searched right now. This is not an empty result.</p>
@@ -52,7 +52,7 @@ import { href } from '../../lib/catalog.js';
   </div>
 
   <script>
-    import { createSearch, fromParams, toParams } from '../../lib/search.js';
+    import { byKindDateId, createSearch, fromParams, toParams } from '../../lib/search.js';
 
     const root = document.getElementById('find');
     const $ = (id) => document.getElementById(id);
@@ -63,6 +63,7 @@ import { href } from '../../lib/catalog.js';
     const GRADE_FACET = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost', none: 'No copy / not graded' };
     const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     let search, labels, selection = {}, shown = PAGE, last;
+    let records = [], loaded = new Set(), manifest, pending = 0;
 
     function el(tag, props = {}, ...kids) {
       const n = Object.assign(document.createElement(tag), props);
@@ -150,7 +151,7 @@ import { href } from '../../lib/catalog.js';
     function render() {
       const q = $('q').value;
       const { results, counts } = (last = search(q, selection));
-      $('count').textContent = `${results.length} ${results.length === 1 ? 'result' : 'results'}`;
+      $('count').textContent = `${results.length} ${results.length === 1 ? 'result' : 'results'}${pending ? ` so far, still loading ${pending} more ${pending === 1 ? 'year' : 'years'}` : ''}`;
       fillMatrix(counts);
       fillChips('kind', counts, (k) => (k === 'game' ? 'Games' : cap(k)));
       fillChips('year', counts, (y) => y);
@@ -187,31 +188,68 @@ import { href } from '../../lib/catalog.js';
     }
 
     let wired = false;
+    const getJson = async (url) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      return res.json();
+    };
+    const fail = (text) => { $('failed').querySelector('p').textContent = text; $('failed').hidden = false; };
+
+    // Fetch the shards not yet loaded; resolves to how many failed. Records stay in display order.
+    async function loadShards(keys) {
+      const todo = keys.filter((k) => !loaded.has(k));
+      const got = await Promise.allSettled(todo.map(async (k) => [k, await getJson(`${root.dataset.shards}${k}.json`)]));
+      const ok = got.filter((g) => g.status === 'fulfilled').map((g) => g.value);
+      ok.forEach(([k, list]) => { loaded.add(k); records = records.concat(list); });
+      if (ok.length) { records.sort(byKindDateId); search = createSearch(records); }
+      return got.length - ok.length;
+    }
+
+    // Years named in the URL first, else the newest year; the rest follow once something is on screen.
+    function firstKeys(start) {
+      const all = manifest.shards.map((s) => s.key);
+      const wanted = (start.selection.year ?? []).filter((y) => all.includes(y));
+      const newest = all.filter((k) => k !== 'none').slice(-1);
+      return wanted.length ? wanted : newest.length ? newest : all.slice(0, 1);
+    }
+
+    async function loadRest() {
+      const rest = manifest.shards.map((s) => s.key).filter((k) => !loaded.has(k));
+      pending = rest.length;
+      draw();
+      const failed = await loadShards(rest);
+      pending = 0;
+      if (failed) fail(`${failed} ${failed === 1 ? 'year' : 'years'} of the catalog could not be loaded, so results may be incomplete. This is not an empty result.`);
+      else pruneStaleSelection();
+      draw();
+    }
+
+    // Drop URL values the catalog doesn't have (stale or hand-edited links) so they can't silently hide everything.
+    function pruneStaleSelection() {
+      const known = search('', {}).counts;
+      selection = Object.fromEntries(Object.entries(selection).map(([f, vs]) => [f, vs.filter((v) => v in known[f])]));
+    }
+
     async function load() {
       $('failed').hidden = true;
       $('loading').hidden = false;
-      let data;
+      const start = fromParams(new URLSearchParams(location.search));
       try {
-        const res = await fetch(root.dataset.json);
-        if (!res.ok) throw new Error(String(res.status));
-        data = await res.json();
+        manifest ??= await getJson(root.dataset.manifest);
+        if (manifest.shards.length === 0) { $('loading').hidden = true; $('empty').hidden = false; return; }
+        if (await loadShards(firstKeys(start))) throw new Error('shard');
       } catch {
         $('loading').hidden = true;
-        $('failed').hidden = false;
+        fail('The catalog list could not be loaded, so nothing can be searched right now. This is not an empty result.');
         return;
       }
-      labels = data.labels;
+      labels = manifest.labels;
       $('loading').hidden = true;
-      if (data.records.length === 0) { $('empty').hidden = false; return; }
-      search = createSearch(data.records);
-      const start = fromParams(new URLSearchParams(location.search));
-      const known = search('', {}).counts;
-      // Drop URL values the catalog doesn't have (stale or hand-edited links) so they can't silently hide everything.
-      selection = Object.fromEntries(Object.entries(start.selection).map(([f, vs]) => [f, vs.filter((v) => v in known[f])]));
+      selection = start.selection;
       $('q').value = start.query;
       $('ui').hidden = false;
       if (!wired) { wire(); wired = true; }
-      draw();
+      loadRest();
     }
     $('retry').addEventListener('click', load);
     load();
