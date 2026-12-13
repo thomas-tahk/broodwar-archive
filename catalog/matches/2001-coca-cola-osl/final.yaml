@@ -10,7 +10,7 @@ players: [yellow, boxer]
 winner: boxer
 score: "2-3"
 games:
-  - {set: 1, map: neo-hall-of-valhalla, races: [null, null], winner: boxer, lost: false, copies: []}
+  - {set: 1, map: neo-hall-of-valhalla, races: [null, null], winner: boxer, lost: false, copies: [{url: https://example.com/m3-test-submission, kind: other, title: "TEST SUBMISSION — closing M2 done-gate, will be closed unmerged", uploader: null, resolution: null, fps: null, grade: null, grade_note: null, segment: null}]}
   - {set: 2, map: neo-jungle-story, races: [null, null], winner: yellow, lost: false, copies: []}
   - {set: 3, map: neo-legacy-of-char, races: [null, null], winner: yellow, lost: false, copies: []}
   - {set: 4, map: ragnarok, races: [null, null], winner: boxer, lost: false, copies: []}
