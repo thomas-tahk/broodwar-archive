@@ -1,0 +1,29 @@
+---
+// Plain numbered pager: Previous, page numbers, Next. Every page is reachable by ordinary links (no script).
+import { pagerEntries, pagePath } from '../lib/paging.js';
+
+const { current, last, base, label = 'Pages' } = Astro.props;
+const entries = pagerEntries(current, last);
+---
+{last > 1 && (
+  <nav class="pager" aria-label={label}>
+    {current > 1 ? <a href={pagePath(base, current - 1)} rel="prev">&larr; Previous</a> : <span class="off" aria-hidden="true">&larr; Previous</span>}
+    <ol>
+      {entries.map((e) => e === 'gap'
+        ? <li aria-hidden="true">&hellip;</li>
+        : <li>{e === current ? <span class="cur" aria-current="page">{e}</span> : <a href={pagePath(base, e)} aria-label={`Page ${e}`}>{e}</a>}</li>)}
+    </ol>
+    {current < last ? <a href={pagePath(base, current + 1)} rel="next">Next &rarr;</a> : <span class="off" aria-hidden="true">Next &rarr;</span>}
+  </nav>
+)}
+<style>
+  .pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .8rem;margin:1.2rem 0}
+  .pager ol{display:flex;flex-wrap:wrap;gap:.3rem;list-style:none;margin:0;padding:0}
+  .pager li{display:inline-flex}
+  .pager a,.pager .cur,.pager .off,.pager li[aria-hidden]{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 .8rem;box-sizing:border-box}
+  .pager a{background:var(--panel);border:2px solid var(--line);color:var(--fg);font-weight:700;text-decoration:none}
+  .pager a:hover{border-color:var(--accent)}
+  .pager .cur{background:var(--accent);color:#000;border:2px solid var(--accent);font-weight:800}
+  .pager .off{color:var(--mute);border:2px solid transparent}
+  .pager li[aria-hidden]{color:var(--mute);min-width:0;padding:0 .2rem}
+</style>

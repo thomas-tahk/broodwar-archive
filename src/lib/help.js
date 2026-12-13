@@ -66,3 +66,29 @@ export function helpRows(events, matches) {
   }
   return rows.sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier] || a.year - b.year || a.recordId.localeCompare(b.recordId));
 }
+
+/** Rows merged to one entry per record, so a match with several gaps is listed once: { ...firstRow, details: [...], forms: ['info', 'copy'] }. Order of first appearance. */
+export function helpRecords(rows) {
+  const byRecord = new Map();
+  for (const r of rows) {
+    const form = GAP_TYPES.find((t) => t.key === r.type).form;
+    if (!byRecord.has(r.recordId)) byRecord.set(r.recordId, { ...r, details: [], forms: [] });
+    const rec = byRecord.get(r.recordId);
+    rec.details.push(r.detail);
+    if (!rec.forms.includes(form)) rec.forms.push(form);
+  }
+  return [...byRecord.values()];
+}
+
+/** Events with their help records: [{ event, records }], big tier first then oldest first. Events with no gaps come last with empty `records`. */
+export function helpByEvent(events, matches) {
+  const byEvent = new Map();
+  for (const r of helpRecords(helpRows(events, matches))) {
+    if (!byEvent.has(r.event)) byEvent.set(r.event, []);
+    byEvent.get(r.event).push(r);
+  }
+  const byId = new Map(events.map((e) => [e.id, e]));
+  const withGaps = [...byEvent.keys()].map((id) => ({ event: byId.get(id), records: byEvent.get(id) }));
+  const complete = events.filter((e) => !byEvent.has(e.id)).map((event) => ({ event, records: [] }));
+  return [...withGaps, ...complete];
+}

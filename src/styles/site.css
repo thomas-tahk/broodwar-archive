@@ -163,6 +163,7 @@ h2{font-size:1.8rem;color:var(--fg);margin:1.8rem 0 .6rem}
 .help-links{display:flex;flex-wrap:wrap;gap:0 1.4rem;margin:.4rem 0 0}
 .help-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--win);font-weight:700}
 .chips a .mute{margin-left:.4em}
+.more{display:inline-flex;align-items:center;min-height:44px;margin-top:.3rem;color:var(--win);font-weight:700}
 .chips a:hover{border-color:var(--accent)}
 /* events + series pages */
 .filters{display:grid;gap:.6rem;margin:1rem 0;align-items:end}

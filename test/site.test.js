@@ -328,41 +328,52 @@ test('real catalog: Find page, race matrix and embedded player', async (t) => {
   });
 });
 
-test('help-wanted page lists every gap with a record link and a prefilled form link', async (t) => {
+test('help-wanted: index counts gaps and links each event; event pages list each record once with a prefilled form link', async (t) => {
   const dir = copyFixture();
   const edit = (f, from, to) => { const p = `${dir}/${f}`; fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(from, to)); };
   edit('events/fixture-league.yaml', 'completeness: complete', 'completeness: partial');
   edit('matches/fixture-league/ro8-a-1.yaml', 'completeness: complete', 'completeness: stub');
+  edit('events/fixture-big-2001.yaml', 'completeness: stub', 'completeness: complete'); // no matches, nothing missing: no gaps
   build(dir);
-  const html = read('help-wanted');
+  const index = read('help-wanted');
   const unesc = (s) => s.replace(/&#38;|&amp;/g, '&');
-  const rows = (html.match(/<li class="helprow"[\s\S]*?<\/li>/g) ?? []).map((r) => ({
+  const eventDirs = fs.readdirSync(`${outDir}/help-wanted`).filter((d) => fs.existsSync(`${outDir}/help-wanted/${d}/index.html`));
+  const rows = eventDirs.flatMap((d) => (read(`help-wanted/${d}`).match(/<li class="helprow"[\s\S]*?<\/li>/g) ?? []).map((r) => ({
     record: r.match(/data-record="([^"]+)"/)[1],
     href: r.match(/class="row" href="([^"]+)"/)[1],
-    form: new URL(unesc(r.match(/class="helpbtn" href="([^"]+)"/)[1])),
-  }));
+    forms: [...r.matchAll(/class="helpbtn" href="([^"]+)"/g)].map((m) => new URL(unesc(m[1]))),
+  })));
 
-  await t.test('counts at top are pinned', () => {
-    const counts = { event: 8, match: 1, nocopy: 4, nofields: 3 }; // + home and series fixture events
-    for (const [k, n] of Object.entries(counts)) has(html, `data-gap="${k}" data-count="${n}"`);
-    assert.equal(rows.length, 16);
+  await t.test('counts at top are pinned; every record is listed once', () => {
+    const counts = { event: 7, match: 1, nocopy: 4, nofields: 3 }; // + home and series fixture events
+    for (const [k, n] of Object.entries(counts)) has(index, `data-gap="${k}" data-count="${n}"`);
+    assert.equal(rows.length, 12); // 15 gaps; three matches have two
+    assert.equal(new Set(rows.map((r) => r.record)).size, rows.length);
+  });
+
+  await t.test('index links events with gaps to their help page; an event with no gaps gets the Complete chip and no help page', () => {
+    for (const d of eventDirs) has(index, `href="${BASE}help-wanted/${d}/"`);
+    const clean = cat.events.filter((e) => !eventDirs.includes(e.id));
+    assert.ok(clean.length > 0, 'fixture has a gap-free event');
+    assert.equal((index.match(/class="done"/g) ?? []).length, clean.length);
+    for (const e of clean) assert.ok(!index.includes(`href="${BASE}help-wanted/${e.id}/"`));
   });
 
   await t.test('each row links to its own record and prefills the form', () => {
-    const byKey = (rec, tmpl) => rows.find((r) => r.record === rec && r.form.searchParams.get('template') === tmpl);
-    assert.equal(byKey('fixture-league', 'submit-fix.yml').href, `${BASE}events/fixture-league/`);
-    assert.equal(byKey('fixture-league/ro8-a-1', 'submit-fix.yml').href, `${BASE}matches/fixture-league/ro8-a-1/`);
-    const own = rows.filter((r) => r.record === 'fixture-league/ro8-a-2');
-    assert.equal(own.length, 2); // no-copy row + missing-fields row
-    for (const r of own) assert.equal(r.href, `${BASE}matches/fixture-league/ro8-a-2/`);
+    const byKey = (rec, tmpl) => rows.find((r) => r.record === rec)?.forms.find((f) => f.searchParams.get('template') === tmpl);
+    assert.equal(rows.find((r) => r.record === 'fixture-league').href, `${BASE}events/fixture-league/`);
+    assert.equal(rows.find((r) => r.record === 'fixture-league/ro8-a-1').href, `${BASE}matches/fixture-league/ro8-a-1/`);
+    const own = rows.find((r) => r.record === 'fixture-league/ro8-a-2');
+    assert.equal(own.href, `${BASE}matches/fixture-league/ro8-a-2/`);
+    assert.equal(own.forms.length, 2); // add a copy + fill missing fields
     const copy = byKey('fixture-league/ro8-a-2', 'submit-copy.yml');
-    assert.equal(copy.form.searchParams.get('event_id'), 'fixture-league');
-    assert.equal(copy.form.searchParams.get('match_id'), 'ro8-a-2');
-    assert.equal(copy.form.searchParams.get('title'), '[fixture-league/ro8-a-2] ');
+    assert.equal(copy.searchParams.get('event_id'), 'fixture-league');
+    assert.equal(copy.searchParams.get('match_id'), 'ro8-a-2');
+    assert.equal(copy.searchParams.get('title'), '[fixture-league/ro8-a-2] ');
     const info = byKey('fixture-league/ro8-a-2', 'submit-fix.yml');
-    assert.equal(info.form.searchParams.get('record'), 'match:fixture-league/ro8-a-2');
-    assert.equal(info.form.searchParams.get('title'), '[fixture-league/ro8-a-2] ');
-    for (const r of rows) assert.equal(r.form.origin + r.form.pathname, 'https://github.com/thomas-tahk/broodwar-archive/issues/new');
+    assert.equal(info.searchParams.get('record'), 'match:fixture-league/ro8-a-2');
+    assert.equal(info.searchParams.get('title'), '[fixture-league/ro8-a-2] ');
+    for (const r of rows) for (const f of r.forms) assert.equal(f.origin + f.pathname, 'https://github.com/thomas-tahk/broodwar-archive/issues/new');
   });
 });
 

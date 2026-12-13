@@ -1,0 +1,40 @@
+---
+import Base from '../../../layouts/Base.astro';
+import MissingPanel from '../../../components/MissingPanel.astro';
+import GapGrid from '../../../components/GapGrid.astro';
+import Pager from '../../../components/Pager.astro';
+import Season from '../../../components/Season.astro';
+import ItemList from '../../../components/ItemList.astro';
+import Sources from '../../../components/Sources.astro';
+import { events, series, matchesOf, matchesInRoundOrder, href } from '../../../lib/catalog.js';
+import { PAGE_SIZE, rangeText } from '../../../lib/paging.js';
+
+// A big event pages its matches in round order (page 1 = /events/<id>/, page 2 = /events/<id>/2/ ...).
+export function getStaticPaths({ paginate }) {
+  return events.flatMap((event) => {
+    const matches = matchesOf(event.id);
+    return paginate(matchesInRoundOrder(matches), { params: { id: event.id }, props: { event, matches }, pageSize: PAGE_SIZE.matches });
+  });
+}
+const { event, matches, page } = Astro.props;
+const first = page.currentPage === 1;
+const final = first ? matches.find((m) => m.stage === 'Final') ?? null : null;
+const base = href(`events/${event.id}/`);
+---
+<Base title={first ? event.name : `${event.name} · page ${page.currentPage}`} nav="events">
+  <p class="crumbs"><a href={href('')}>&larr; Home</a></p>
+  <p class="kicker">Event // {event.league ?? 'League unknown'}</p>
+  <h1>{event.name}</h1>
+  <p class="meta">
+    {event.year ?? 'Unknown'} · Broadcaster: {event.broadcaster ?? 'Unknown'} · Sponsor: {event.sponsor ?? 'Unknown'} · Organizer: {event.organizer ?? 'Unknown'}
+    {series.get(event.series) && <> · Series: <a href={href(`series/${event.series}/`)}>{series.get(event.series).name}</a></>}
+    {event.expected_games != null && <> · Expected games: {event.expected_games}</>}
+  </p>
+  {first && <MissingPanel record={event} matches={matches} />}
+  {page.lastPage > 1 && <p class="meta" data-range>Showing matches {rangeText(page.currentPage, PAGE_SIZE.matches, page.total)}, in round order</p>}
+  <Season event={event} matches={page.data} final={final} />
+  <Pager current={page.currentPage} last={page.lastPage} base={base} label="Match pages" />
+  <GapGrid event={event} matches={page.data} all={matches} last={page.currentPage === page.lastPage} />
+  {first && <ItemList ref={`event:${event.id}`} />}
+  {first && <Sources sources={event.sources} fieldSources={event.field_sources} />}
+</Base>

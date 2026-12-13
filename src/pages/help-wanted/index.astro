@@ -1,0 +1,48 @@
+---
+// Help wanted (issue #17, paged per event in #27): totals by kind of gap, then one row per event. Open an event to see its gaps.
+import Base from '../../layouts/Base.astro';
+import { events, allMatches, href } from '../../lib/catalog.js';
+import { helpRows, helpByEvent, GAP_TYPES } from '../../lib/help.js';
+
+const rows = helpRows(events, allMatches);
+const sections = GAP_TYPES.map((t) => ({ ...t, count: rows.filter((r) => r.type === t.key).length }));
+const groups = helpByEvent(events, allMatches);
+const noun = (n) => `${n} ${n === 1 ? 'record' : 'records'} with gaps`;
+---
+<Base title="Help wanted" nav="help">
+  <p class="kicker">Brood War broadcast archive</p>
+  <h1>Help wanted</h1>
+  <p class="meta">Every gap is a record you can fix. Pick an event to see its gaps, open a record to see what is known, or use its button to tell us what you know. Biggest events first.</p>
+  <ul class="helpcounts" aria-label="Gap totals">
+    {sections.map((s) => <li data-gap={s.key} data-count={s.count}><b>{s.count}</b> {s.title.toLowerCase()}</li>)}
+  </ul>
+  {rows.length === 0 && <p class="state">No known gaps right now. Nothing is missing from the catalog.</p>}
+  <h2>Events</h2>
+  {groups.length === 0 ? <p class="state">No events in the catalog yet.</p> : (
+    <ul class="rows">
+      {groups.map(({ event, records }) => (
+        <li data-event={event.id}>
+          {records.length > 0 ? (
+            <a class="row" href={href(`help-wanted/${event.id}/`)}>
+              <span class="when">{event.tier} · {event.year || 'Year unknown'}</span>
+              <span class="sb">{event.name}</span>
+              <span class="info">{noun(records.length)}</span>
+            </a>
+          ) : (
+            <a class="row" href={href(`events/${event.id}/`)}>
+              <span class="when">{event.tier} · {event.year || 'Year unknown'}</span>
+              <span class="sb">{event.name}</span>
+              <span class="info"><span class="done">Complete</span> no gaps</span>
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  )}
+  <style>
+    .helpcounts{list-style:none;margin:1rem 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5rem}
+    .helpcounts li{border:2px solid var(--accent2);padding:.5rem .7rem}
+    .helpcounts b{display:block;font:700 1.8rem "Barlow Condensed",sans-serif;color:var(--accent)}
+    .done{background:var(--gA);color:#000;font-weight:800;text-transform:uppercase;font-size:.8rem;letter-spacing:.04em;padding:.1rem .5rem}
+  </style>
+</Base>

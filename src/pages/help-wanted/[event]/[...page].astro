@@ -1,0 +1,28 @@
+---
+// Help wanted for one event (issue #27): every record of the event with a gap, once, paged. Events with no gaps have no page.
+import Base from '../../../layouts/Base.astro';
+import HelpRow from '../../../components/HelpRow.astro';
+import Pager from '../../../components/Pager.astro';
+import { events, allMatches, href } from '../../../lib/catalog.js';
+import { helpByEvent } from '../../../lib/help.js';
+import { PAGE_SIZE, rangeText } from '../../../lib/paging.js';
+
+export function getStaticPaths({ paginate }) {
+  return helpByEvent(events, allMatches)
+    .filter((g) => g.records.length > 0)
+    .flatMap((g) => paginate(g.records, { params: { event: g.event.id }, props: { event: g.event }, pageSize: PAGE_SIZE.help }));
+}
+const { event, page } = Astro.props;
+const base = href(`help-wanted/${event.id}/`);
+---
+<Base title={page.currentPage > 1 ? `Help wanted: ${event.name} · page ${page.currentPage}` : `Help wanted: ${event.name}`} nav="help">
+  <p class="crumbs"><a href={href('help-wanted/')}>&larr; Help wanted</a></p>
+  <p class="kicker">Help wanted</p>
+  <h1>{event.name}</h1>
+  <p class="meta">{page.total} {page.total === 1 ? 'record has' : 'records have'} gaps. <a href={href(`events/${event.id}/`)}>Open the event page</a>.
+    {page.lastPage > 1 && <> Showing {rangeText(page.currentPage, PAGE_SIZE.help, page.total)}.</>}</p>
+  <ul class="rows">
+    {page.data.map((r) => <HelpRow record={r} eventName={event.name} />)}
+  </ul>
+  <Pager current={page.currentPage} last={page.lastPage} base={base} label="Gap pages" />
+</Base>

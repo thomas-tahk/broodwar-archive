@@ -70,11 +70,56 @@ export function crawl(distDir, origin, base) {
   };
 }
 
+// Page files reachable from home (<root>/index.html) by following only plain internal links.
+export function reachableFrom(distDir, origin, base) {
+  const dist = path.resolve(distDir);
+  const root = origin + base;
+  const fileFor = (rel) => {
+    const full = path.join(dist, decodeURIComponent(rel));
+    if (!full.startsWith(dist)) return null;
+    if (fs.existsSync(full) && fs.statSync(full).isFile()) return full;
+    const idx = path.join(full, 'index.html');
+    return fs.existsSync(idx) ? idx : null;
+  };
+  const start = fileFor('');
+  const seen = new Set(start ? [start] : []);
+  const queue = [...seen];
+  while (queue.length) {
+    const file = queue.pop();
+    if (!file.endsWith('.html')) continue;
+    const pageUrl = new URL(path.relative(dist, file).split(path.sep).join('/'), root);
+    for (const [, raw] of fs.readFileSync(file, 'utf8').matchAll(/\bhref="([^"#]*)[^"]*"/g)) {
+      if (/^(?:mailto:|tel:|data:|javascript:)/.test(raw) || raw === '') continue;
+      const url = new URL(raw, pageUrl);
+      if (url.origin !== new URL(root).origin || !url.pathname.startsWith(base)) continue;
+      const target = fileFor(url.pathname.slice(base.length));
+      if (target && !seen.has(target)) { seen.add(target); queue.push(target); }
+    }
+  }
+  return seen;
+}
+
+/** Match pages in a build: <dist>/matches/<event>/<match>/index.html. */
+export function matchPages(distDir) {
+  const dist = path.resolve(distDir);
+  return htmlFiles(path.join(dist, 'matches')).filter((f) => path.relative(dist, f).split(path.sep).length === 4);
+}
+
+/** { total, reached, missing: [files] } for match pages reachable from home by plain links. */
+export function matchReach(distDir, origin, base) {
+  const seen = reachableFrom(distDir, origin, base);
+  const all = matchPages(distDir);
+  return { total: all.length, reached: all.filter((f) => seen.has(f)).length, missing: all.filter((f) => !seen.has(f)) };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [dist, origin, base] = process.argv.slice(2);
   if (!dist || !origin || !base) { console.error('usage: crawl-links.mjs <dist> <origin> <base>'); process.exit(2); }
   const { pages, originUrlsChecked, problems } = crawl(dist, origin, base);
   console.log(`crawled ${pages} pages, ${originUrlsChecked} canonical/og/sitemap URLs checked, ${problems.length} problems`);
   for (const p of problems.slice(0, 50)) console.log(p);
-  process.exit(problems.length ? 1 : 0);
+  const reach = matchReach(dist, origin, base);
+  console.log(`match pages reached from home: ${reach.reached} of ${reach.total}`);
+  for (const f of reach.missing.slice(0, 20)) console.log(`not reachable from home: ${f}`);
+  process.exit(problems.length || reach.missing.length ? 1 : 0);
 }

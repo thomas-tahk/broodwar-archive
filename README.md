@@ -28,4 +28,4 @@ npm run validate
 npm run dev
 ```
 
-Other scripts: `npm test`, `npm run build`, `npm run preview`. Optional: `node test/e2e-screens.cjs` takes screenshots (Playwright is a devDependency, installed by `npm install`; you may need `npx playwright install chromium` once). Screenshots go to a temp folder unless `OUT` is set.
+Other scripts: `npm test`, `npm run build`, `npm run preview`, `npm run e2e` (builds a small synthetic catalog, drives paging in Chromium; needs `npx playwright install chromium` once), `npm run bench:scale`. Optional: `node test/e2e-screens.cjs` takes screenshots (Playwright is a devDependency, installed by `npm install`; you may need `npx playwright install chromium` once). Screenshots go to a temp folder unless `OUT` is set.

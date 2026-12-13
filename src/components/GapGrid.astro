@@ -6,7 +6,8 @@ import { bestGrade, isGap } from '../../tools/catalog/grades.js';
 import { href, nameOf, stageOf, REPO_URL } from '../lib/catalog.js';
 import { formUrl } from '../lib/help.js';
 
-const { event, matches } = Astro.props;
+// `matches` = the games shown (one page of a big event); `all` = every match of the event, for the totals; `last` = show the not-catalogued placeholders here.
+const { event, matches, all = matches, last = true } = Astro.props;
 const cells = matches.flatMap((m) =>
   m.games.map((g) => ({
     url: href(`matches/${m.event}/${m.id}/`),
@@ -20,22 +21,23 @@ const cells = matches.flatMap((m) =>
     gap: isGap(g),
   }))
 );
-const good = cells.filter((c) => !c.gap).length;
-const missing = Math.max(0, (event.expected_games ?? 0) - cells.length);
+const allGames = all.flatMap((m) => m.games);
+const good = allGames.filter((g) => !isGap(g)).length;
+const missing = Math.max(0, (event.expected_games ?? 0) - allGames.length);
 const COLLAPSE_OVER = 6;
 const addMatchUrl = formUrl(REPO_URL, 'addmatch', { recordId: event.id });
 ---
 <section class="gapview" aria-labelledby="gap-h">
   <h2 id="gap-h">Gap view</h2>
-  {cells.length > 0 && (
-    <p class="gap-summary" data-good={good} data-total={cells.length}>
-      {good} of {cells.length} catalogued games have a good copy (A–C)
+  {allGames.length > 0 && (
+    <p class="gap-summary" data-good={good} data-total={allGames.length}>
+      {good} of {allGames.length} catalogued games have a good copy (A–C)
     </p>
   )}
   {missing > 0 && (
     <p class="gap-short" data-missing={missing}>{missing} more {missing === 1 ? 'game' : 'games'} expected (per source) {missing === 1 ? 'is' : 'are'} not catalogued yet</p>
   )}
-  {cells.length + missing === 0 ? (
+  {allGames.length + missing === 0 ? (
     <p class="state">No games catalogued for this event yet.</p>
   ) : (
     <ul class="gapgrid">
@@ -50,7 +52,7 @@ const addMatchUrl = formUrl(REPO_URL, 'addmatch', { recordId: event.id });
           {c.gap && <a class="gap-help" href={c.copyUrl} aria-label={`Add a copy of game ${c.set}, ${c.who}`} rel="noopener noreferrer">Add a copy</a>}
         </li>
       ))}
-      {missing > COLLAPSE_OVER ? (
+      {!last ? null : missing > COLLAPSE_OVER ? (
         <li class="placeholder-wide"><div class="gcell placeholder" data-placeholder-count={missing}><span class="mono mute">{missing} games not catalogued yet</span></div></li>
       ) : Array.from({ length: missing }, () => (
         <li><div class="gcell placeholder" data-placeholder="true"><span class="mono mute">Not catalogued</span></div></li>
