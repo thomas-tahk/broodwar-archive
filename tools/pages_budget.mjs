@@ -47,5 +47,6 @@ function measure(siteDir, folder, buildDir) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [siteDir, folder, buildDir] = process.argv.slice(2);
-  console.log(JSON.stringify(decideDeploy(measure(siteDir, folder, buildDir))));
+  const limit = Number(process.env.PAGES_LIMIT_BYTES) || SITE_LIMIT_BYTES; // env override: script tests
+  console.log(JSON.stringify(decideDeploy({ ...measure(siteDir, folder, buildDir), limit })));
 }

@@ -16,7 +16,15 @@ test('pages.yml deploys every branch except gh-pages, and prunes on delete / PR 
   assert.deepEqual(Object.keys(on).sort(), ['delete', 'pull_request', 'push', 'workflow_dispatch']);
   assert.deepEqual(on.push['branches-ignore'], ['gh-pages']);
   assert.deepEqual(on.pull_request.types, ['closed']);
-  assert.match(wf.jobs.prune.if, /'delete'/);
+  assert.match(wf.jobs.prune.if, /'delete' && github\.event\.ref_type == 'branch'/);
+  assert.match(wf.jobs.prune.if, /head\.ref != 'main'/);
+  for (const j of ['prune', 'deploy']) {
+    assert.equal(wf.jobs[j].concurrency.queue, 'max');
+    assert.ok(!('cancel-in-progress' in wf.jobs[j].concurrency));
+  }
+  const link = wf.jobs.deploy.steps.find((st) => st.name === 'Show preview link');
+  assert.equal(link.if, "steps.publish.outputs.skipped != 'true'");
+  assert.equal(wf.jobs.deploy.steps.find((st) => st.id === 'publish').name, 'Publish to gh-pages');
   assert.match(wf.jobs.prune.if, /head\.repo\.full_name == github\.repository/);
   assert.match(runs({ jobs: { prune: wf.jobs.prune } }).join('\n'), /deploy_pages\.sh --prune "\$BRANCH"/);
   assert.doesNotMatch(wf.jobs.deploy.if, /delete|pull_request/);
@@ -113,34 +121,150 @@ const sh = (cmd, opts = {}) => execSync(cmd, { stdio: 'pipe', encoding: 'utf8', 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-deploy-'));
   const remote = path.join(root, 'remote.git');
+  const git = (cmd) => sh(`git --git-dir=${remote} ${cmd}`);
   sh(`git init -q --bare ${remote}`);
-  const build = (name, body) => {
+  const emptyTree = git('hash-object -t tree -w /dev/null').trim();
+  const commit = git(`-c user.name=t -c user.email=t@t commit-tree ${emptyTree} -m seed`).trim();
+  const build = (name, body, extraDirs = []) => {
     const d = path.join(root, name);
     fs.mkdirSync(d);
     fs.writeFileSync(path.join(d, 'index.html'), body);
+    for (const x of extraDirs) {
+      fs.mkdirSync(path.join(d, x));
+      fs.writeFileSync(path.join(d, x, 'index.html'), x);
+    }
     return d;
   };
-  const run = (args) => sh(`tools/deploy_pages.sh ${args}`, { env: { ...process.env, DEPLOY_REMOTE: remote } });
-  const files = () => sh(`git --git-dir=${remote} ls-tree -r --name-only gh-pages`).trim().split('\n');
-  const commits = () => Number(sh(`git --git-dir=${remote} rev-list --count gh-pages`));
-  return { root, build, run, files, commits };
+  // the remote's live branches (the real repo's `git ls-remote --heads`)
+  const branches = (...names) => {
+    for (const l of git("for-each-ref --format='%(refname)' refs/heads/").split('\n').filter(Boolean)) {
+      if (l !== 'refs/heads/gh-pages') git(`update-ref -d ${l}`);
+    }
+    for (const n of names) git(`update-ref refs/heads/${n} ${commit}`);
+  };
+  const env = (extra = {}) => ({ ...process.env, DEPLOY_REMOTE: remote, ...extra });
+  const run = (args, extra) => sh(`tools/deploy_pages.sh ${args}`, { env: env(extra) });
+  // failing run: returns { status, out } instead of throwing
+  const runFail = (args, extra) => {
+    try {
+      run(args, extra);
+    } catch (e) {
+      return { status: e.status, out: `${e.stdout}${e.stderr}` };
+    }
+    assert.fail(`expected deploy_pages.sh ${args} to fail`);
+  };
+  const files = () => git('ls-tree -r --name-only gh-pages').trim().split('\n').sort();
+  const commits = () => Number(git('rev-list --count gh-pages'));
+  return { root, remote, commit, build, branches, run, runFail, files, commits };
 }
+const cleanup = (f) => fs.rmSync(f.root, { recursive: true, force: true });
 
 test('deploy_pages.sh keeps gh-pages at one commit across deploys and prunes previews', () => {
   const f = fixture();
   try {
+    f.branches('main', 'feat/x');
     f.run(`main ${f.build('a', 'main1')}`);
     f.run(`feat/x ${f.build('b', 'x1')}`);
     f.run(`feat/x ${f.build('c', 'x2')}`);
     f.run(`main ${f.build('d', 'main2')}`);
-    assert.deepEqual(f.files().sort(), ['.nojekyll', 'feat-x/index.html', 'index.html']);
+    assert.deepEqual(f.files(), ['.main-paths', '.nojekyll', 'feat-x/index.html', 'index.html']);
     assert.equal(f.commits(), 1);
+    f.branches('main');
     f.run('--prune feat/x');
-    assert.deepEqual(f.files().sort(), ['.nojekyll', 'index.html']);
+    assert.deepEqual(f.files(), ['.main-paths', '.nojekyll', 'index.html']);
     assert.equal(f.commits(), 1);
-    assert.throws(() => f.run('--prune main'), (e) => /refusing to prune main/.test(e.stderr));
+    assert.equal(f.runFail('--prune main').status, 1);
   } finally {
-    fs.rmSync(f.root, { recursive: true, force: true });
+    cleanup(f);
+  }
+});
+
+test('deploy and prune refuse a branch whose folder is one of main\'s own paths, without retrying', () => {
+  const f = fixture();
+  try {
+    f.branches('main', 'players', '_astro');
+    f.run(`main ${f.build('a', 'main1', ['players'])}`);
+    const deploy = f.runFail(`players ${f.build('b', 'p')}`);
+    assert.match(deploy.out, /main's own top-level paths/);
+    assert.doesNotMatch(deploy.out, /attempt 1 failed/);
+    assert.match(f.runFail('--prune players').out, /main's own top-level paths/);
+    // before main ever recorded its paths, the build's own top level protects them
+    assert.match(f.runFail(`_astro ${f.build('c', 'c', ['_astro'])}`).out, /main's own top-level paths/);
+    assert.deepEqual(f.files(), ['.main-paths', '.nojekyll', 'index.html', 'players/index.html']);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('deploy and prune refuse when two live branches map to one folder', () => {
+  const f = fixture();
+  try {
+    f.branches('main', 'feat/x', 'feat-x');
+    f.run(`main ${f.build('a', 'main1')}`);
+    assert.match(f.runFail(`feat/x ${f.build('b', 'x')}`).out, /'feat\/x' and 'feat-x' both map to folder 'feat-x'/);
+    assert.match(f.runFail('--prune feat/x').out, /both map to folder/);
+    assert.deepEqual(f.files(), ['.main-paths', '.nojekyll', 'index.html']);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('main deploy removes previews with no live branch, never main\'s own folders', () => {
+  const f = fixture();
+  try {
+    f.branches('main', 'feat/x', 'old');
+    f.run(`main ${f.build('a', 'm', ['players'])}`);
+    f.run(`feat/x ${f.build('b', 'x')}`);
+    f.run(`old ${f.build('c', 'o')}`);
+    f.branches('main', 'feat/x'); // "old" was deleted but its prune run was missed
+    const out = f.run(`main ${f.build('d', 'm2', ['players'])}`);
+    assert.match(out, /removing orphan preview old/);
+    assert.deepEqual(f.files(), ['.main-paths', '.nojekyll', 'feat-x/index.html', 'index.html', 'players/index.html']);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('size-skipped preview exits 0, writes the summary notice and skipped=true, publishes nothing', () => {
+  const f = fixture();
+  try {
+    f.branches('main', 'big');
+    f.run(`main ${f.build('a', 'main1')}`);
+    const summary = path.join(f.root, 'summary.md');
+    const output = path.join(f.root, 'output.txt');
+    const out = f.run(`big ${f.build('b', 'x'.repeat(100))}`, {
+      PAGES_LIMIT_BYTES: '50',
+      GITHUB_STEP_SUMMARY: summary,
+      GITHUB_OUTPUT: output,
+    });
+    assert.match(out, /Preview for `big` skipped/);
+    assert.match(fs.readFileSync(summary, 'utf8'), /^### :warning: Preview for `big` skipped/);
+    assert.match(fs.readFileSync(output, 'utf8'), /^skipped=true$/m);
+    assert.deepEqual(f.files(), ['.main-paths', '.nojekyll', 'index.html']);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('a push rejected by the lease (concurrent deploy) is retried and then succeeds', () => {
+  const f = fixture();
+  try {
+    f.branches('main', 'feat/x');
+    f.run(`main ${f.build('a', 'main1')}`);
+    // First push to gh-pages: a "concurrent deploy" moves the ref just before ours lands.
+    const hook = path.join(f.remote, 'hooks', 'pre-receive');
+    fs.writeFileSync(
+      hook,
+      `#!/bin/sh\n[ -e "$GIT_DIR/raced" ] && exit 0\ntouch "$GIT_DIR/raced"\ngit update-ref refs/heads/gh-pages ${f.commit}\n`,
+      { mode: 0o755 },
+    );
+    const out = f.run(`feat/x ${f.build('b', 'x1')}`);
+    assert.match(out, /attempt 1 failed/);
+    assert.match(out, /Deploy done: feat\/x/);
+    assert.ok(f.files().includes('feat-x/index.html'));
+    assert.equal(f.commits(), 1);
+  } finally {
+    cleanup(f);
   }
 });
 

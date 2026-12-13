@@ -29,12 +29,51 @@ folder="${branch//\//-}"
 [ $prune = 0 ] || [ "$folder" != main ] || { echo "refusing to prune main" >&2; exit 1; }
 verb=Deploy; [ $prune = 0 ] || verb=Prune
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$work.fatal"' EXIT
 
 # Never let the token reach logs.
 scrub() { if [ -n "${GH_TOKEN:-}" ]; then sed "s/${GH_TOKEN}/***/g"; else cat; fi; }
 g() { git -C "$work" -c user.name="ci-deploy" -c user.email="ci-deploy@users.noreply.github.com" "$@"; }
 json_field() { printf '%s' "$1" | node -pe "JSON.parse(require('fs').readFileSync(0)).$2"; }
+
+# Errors retrying cannot fix: mark and stop (attempt runs in a subshell).
+fatal() { echo "$*" >&2; touch "$work.fatal"; return 1; }
+# Live branch names, one per line. Failure (or none at all) must not look like "no branches".
+live_branches() {
+  local out
+  out="$(git ls-remote --heads "$remote")" || return 1
+  printf '%s\n' "$out" | sed -E 's#^[^[:space:]]+[[:space:]]+refs/heads/##' | grep -v '^$' || return 1
+}
+# main's top-level entries (list written by main's deploy, plus this build's own top level):
+# a branch whose folder equals one would overwrite main's pages.
+main_paths() {
+  [ ! -f "$work/.main-paths" ] || cat "$work/.main-paths"
+  [ -z "$build_dir" ] || ls -A "$build_dir"
+}
+guard_folder() { # $1 = live branches
+  local b
+  [ "$folder" != main ] || return 0
+  if grep -qxF -- "$folder" <<< "$(main_paths)"; then
+    fatal "refusing: branch '$branch' maps to folder '$folder', which is one of main's own top-level paths"; return 1
+  fi
+  while IFS= read -r b; do
+    if [ "$b" != "$branch" ] && [ "${b//\//-}" = "$folder" ]; then
+      fatal "refusing: branches '$branch' and '$b' both map to folder '$folder'"; return 1
+    fi
+  done <<< "$1"
+}
+# main's deploy: drop preview folders whose branch is gone (a missed prune heals itself).
+heal_previews() { # $1 = live branches
+  local d name keep b
+  for d in "$work"/*/; do
+    [ -d "$d" ] || continue
+    name="$(basename "$d")"
+    grep -qxF -- "$name" "$work/.main-paths" && continue
+    keep=0
+    while IFS= read -r b; do [ "${b//\//-}" = "$name" ] && keep=1; done <<< "$1"
+    if [ $keep = 0 ]; then echo "removing orphan preview $name"; rm -rf "${d:?}"; fi
+  done
+}
 
 # 0 = exists, 1 = missing (ls-remote exit 2); anything else is fatal.
 remote_has_gh_pages() {
@@ -56,7 +95,8 @@ copy_build() {
 }
 
 # Apply the change to $work. Returns 3 when the deploy is skipped (size guard).
-apply_change() {
+apply_change() { # $1 = live branches
+  guard_folder "$1" || return 1
   if [ $prune = 1 ]; then
     rm -rf "${work:?}/$folder" || return 1
     return 0
@@ -67,14 +107,18 @@ apply_change() {
     notice="$(json_field "$decision" notice)"
     echo "$notice"
     [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "### :warning: $notice" >> "$GITHUB_STEP_SUMMARY"
+    [ -z "${GITHUB_OUTPUT:-}" ] || echo "skipped=true" >> "$GITHUB_OUTPUT"
     return 3
   fi
-  copy_build
+  copy_build || return 1
+  [ "$folder" = main ] || return 0
+  ls -A "$build_dir" > "$work/.main-paths" || return 1
+  heal_previews "$1"
 }
 
 # errexit is off when called left of ||, so every step returns explicitly.
 attempt() {
-  local has_remote=0 old_sha="" rc=0
+  local has_remote=0 old_sha="" rc=0 live
   remote_has_gh_pages && has_remote=1
   rm -rf "$work"; mkdir -p "$work" || return 1
   git init -q "$work" || return 1
@@ -84,7 +128,8 @@ attempt() {
     old_sha="$(g rev-parse FETCH_HEAD)" || return 1
     g checkout -q --detach FETCH_HEAD || return 1
   fi
-  apply_change || rc=$?
+  live="$(live_branches)" || return 1
+  apply_change "$live" || rc=$?
   [ $rc = 0 ] || { [ $rc = 3 ] && return 0; return 1; }
   touch "$work/.nojekyll" || return 1
   g checkout -q --orphan next || return 1  # keeps the tree, drops the history
@@ -106,6 +151,7 @@ for i in 1 2 3 4 5; do
     echo "$verb done: $branch"; exit 0
   fi
   printf '%s\n' "$out" | scrub
+  [ ! -e "$work.fatal" ] || { echo "$verb failed (not retrying)"; exit 1; }
   echo "attempt $i failed"
   [ "$i" -lt 5 ] && sleep $((3 + RANDOM % 8))
 done
