@@ -12,7 +12,7 @@ const videos = copyCount(match);
   <span class="when">{ymd(match.date)}<br />{match.format ?? 'Format unknown'}</span>
   <span class="sb">
     <span class={match.winner && match.winner === a.id ? 'win' : ''}><Race race={sideRace(match, 0)} /> {a.name ?? 'Unknown'}</span>
-    <b>{scoreText(match)}</b>
+    <b><span class="res">{scoreText(match)}</span><span class="nores">vs</span></b>
     <span class={match.winner && match.winner === b.id ? 'win' : ''}>{b.name ?? 'Unknown'} <Race race={sideRace(match, 1)} /></span>
   </span>
   <span class="info">{mapNames.length ? mapNames.join(' · ') : 'Map unknown'} <span class={`vid ${videos ? '' : 'none'}`}>{videos ? `▶ ${videos} ${videos === 1 ? 'copy' : 'copies'}` : 'No video known'}</span></span>

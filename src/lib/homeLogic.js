@@ -19,9 +19,9 @@ export const sortYears = (years) =>
 
 /** Featured cards for refs that resolve; dangling refs are skipped. `describe(hit)` gives { label, href } or null. */
 export function featuredFrom(featured, resolve, describe) {
-  return featured.flatMap(({ ref, blurb }) => {
+  return featured.flatMap(({ ref, blurb, blurb_safe }) => {
     const hit = resolve(ref);
     const d = hit && describe(hit);
-    return d ? [{ type: hit.type, label: d.label, href: d.href, blurb: blurb ?? null }] : [];
+    return d ? [{ type: hit.type, label: d.label, href: d.href, blurb: blurb ?? null, blurbSafe: blurb_safe ?? null }] : [];
   });
 }

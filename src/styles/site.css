@@ -238,3 +238,11 @@ label.grp{display:block}
 .nf-actions{display:flex;flex-wrap:wrap;gap:.8rem;justify-content:center;margin:0}
 .btn.alt{background:var(--accent)}
 .btn.alt:hover{background:var(--win)}
+/* results toggle: html.hide-results is set before first paint (Base.astro head script) */
+.nores{display:none}
+.hide-results .nores{display:inline}
+.hide-results .res{display:none!important}
+.hide-results .win,.hide-results .hero .pl.win{color:inherit}
+.rtoggle{margin-left:auto;min-height:44px;padding:0 1rem;background:var(--panel);color:var(--fg);border:2px solid var(--accent);font:700 1.1rem "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.05em;cursor:pointer}
+.rtoggle[aria-pressed=true]{background:var(--accent);color:#000}
+.rtoggle[aria-pressed=true]::after{content:" (on)"}

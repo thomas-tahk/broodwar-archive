@@ -34,7 +34,7 @@ const refSources = [
 <Base title={`${a.name ?? 'Unknown'} vs ${b.name ?? 'Unknown'}`} nav="events">
   <p class="crumbs"><a href={href(`events/${match.event}/`)}>&larr; {event?.name ?? match.event}</a></p>
   <MatchHero match={match} />
-  <p class="meta">Date: {match.date ?? 'Unknown'} · Format: {match.format ?? 'Unknown'} · <span class="res">Result: {match.winner ? `${playerOf(match.winner).name ?? 'Unknown'} won${match.score ? ` (${match.score})` : ''}` : 'Unknown'}</span></p>
+  <p class="meta">Date: {match.date ?? 'Unknown'} · Format: {match.format ?? 'Unknown'}<span class="res"> · Result: {match.winner ? `${playerOf(match.winner).name ?? 'Unknown'} won${match.score ? ` (${match.score})` : ''}` : 'Unknown'}</span></p>
 
   <div class="watchgrid">
     <div class="stage">

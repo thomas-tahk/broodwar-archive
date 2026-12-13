@@ -15,9 +15,9 @@ const mapLine = match.games.map((g) => {
   <div class="vs">
     {sides.map((p, i) => (
       <>
-        {i === 1 && <div class="sc" aria-label={`Score ${scoreText(match)}`}>{scoreText(match)}</div>}
+        {i === 1 && <div class="sc"><span class="res"><span class="sr">Score </span>{scoreText(match)}</span><span class="nores">vs</span></div>}
         <div class={`pl ${match.winner && match.winner === p.id ? 'win' : ''}`}>
-          {hasPlayer(p.id) ? <a class="plink" href={href(`players/${p.id}/`)}>{p.name ?? 'Unknown'}</a> : (p.name ?? 'Unknown')}{match.winner && match.winner === p.id && <span class="sr"> (winner)</span>}
+          {hasPlayer(p.id) ? <a class="plink" href={href(`players/${p.id}/`)}>{p.name ?? 'Unknown'}</a> : (p.name ?? 'Unknown')}{match.winner && match.winner === p.id && <span class="sr res"> (winner)</span>}
           <small>{p.hangul ?? 'Hangul unknown'} · <Race race={sideRace(match, i)} /></small>
         </div>
       </>

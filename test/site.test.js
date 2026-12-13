@@ -51,6 +51,7 @@ test('fixture catalog renders everything it knows', async (t) => {
     has(html, `<a href="${BASE}series/fixture-series/">Fixture Series</a>`);
     has(html, 'Featured');
     has(html, 'Fixture blurb');
+    has(html, 'Fixture safe blurb');
     has(html, '<h3>2002</h3>');
     has(html, '<h3>2000</h3>');
     assert.ok(html.indexOf('<h3>2002</h3>') < html.indexOf('<h3>2000</h3>'), 'years descend');
@@ -155,9 +156,9 @@ test('fixture catalog renders everything it knows', async (t) => {
     has(html, 'Games (8)');
     const rows = html.split('<li class="grow">').slice(1);
     const rowOf = (href) => rows.find((r) => r.includes(`href="${BASE}${href}/#game-`));
-    assert.match(rowOf('matches/fixture-cup/semi'), /<b>Loss<\/b>[\s\S]*data-grade="C"/);
-    assert.match(rowOf('matches/fixture-league/ro8-a-1'), /<b class="win">Win<\/b>[\s\S]*data-grade="A"/);
-    assert.match(html, /<b>Loss<\/b>\s*<span class="grade" data-grade="X">Footage lost/);
+    assert.match(rowOf('matches/fixture-cup/semi'), /<b class="res">Loss<\/b>[\s\S]*data-grade="C"/);
+    assert.match(rowOf('matches/fixture-league/ro8-a-1'), /<b class="res win">Win<\/b>[\s\S]*data-grade="A"/);
+    assert.match(html, /<b class="res">Loss<\/b>\s*<span class="grade" data-grade="X">Footage lost/);
     assert.ok(!html.includes('Won') && !html.includes('Lost'));
     // Undated row sorts last inside its event; unknown opponent is plain text, not a link.
     const zeta = html.split('<section class="evgroup"')[2];
@@ -290,6 +291,21 @@ test('sparse home: featured hidden, undated item under "Year unknown" last, help
 test('build succeeds with an explicit empty catalog dir', () => {
   build(tmp('bw-empty-'));
   has(read(''), 'No events');
+});
+
+test('head tags never contain results (titles, meta, OG)', () => {
+  build(FIXTURE);
+  const scores = cat.matches.filter((m) => m.score).flatMap((m) => [m.score, m.score.replace('-', '–')]);
+  const pages = ['', 'find', 'help-wanted', ...cat.events.map((e) => `events/${e.id}`), ...cat.matches.map((m) => `matches/${m.event}/${m.id}`), ...cat.players.map((p) => `players/${p.id}`), ...cat.maps.map((m) => `maps/${m.id}`)];
+  const tagRe = /<title>([^<]*)<\/title>|<meta (?:name|property)="(?:description|og:[a-z:]*|twitter:[a-z:]*)" content="([^"]*)"/g;
+  for (const p of pages) {
+    const head = read(p).split('</head>')[0];
+    const tags = [...head.matchAll(tagRe)].map((t) => t[1] ?? t[2]).join('\n');
+    assert.ok(tags.length > 0, `no head tags on ${p}`);
+    assert.doesNotMatch(tags, /\bwon\b|\bwins?\b|\bwinner\b|\bdefeat|\bbeat\b|\bloss\b/i, `result words in head of ${p}`);
+    for (const sc of scores) assert.ok(!tags.includes(sc), `score ${sc} in head of ${p}`);
+    for (const f of cat.featured) if (f.blurb) assert.ok(!tags.includes(f.blurb), `blurb in head of ${p}`);
+  }
 });
 
 test('empty catalog: /events/ shows the empty state and no filter form', () => {

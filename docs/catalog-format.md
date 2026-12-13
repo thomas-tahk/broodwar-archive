@@ -121,6 +121,7 @@ sources: [{url: https://...}]
 featured:
   - ref: event:2001-sky-osl
     blurb: optional one line, or omit
+    blurb_safe: optional spoiler-free line, shown when results are hidden; without it the blurb hides
 ```
 
 ## Tier rule
