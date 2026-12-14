@@ -1,5 +1,5 @@
 const ORDER = ['A', 'B', 'C', 'D'];
-const GAP_FREE = ['A', 'B', 'C'];
+export const GAP_FREE = ['A', 'B', 'C'];
 
 /** 'A'|'B'|'C'|'D'|'X'|null for a game. X = known lost; null = no graded copy. */
 export function bestGrade(game) {

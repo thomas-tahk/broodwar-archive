@@ -1,0 +1,30 @@
+---
+import Base from '../../layouts/Base.astro';
+import { href, allMatches, events, allPlayers, GRADE_WORDS } from '../../lib/catalog.js';
+import { coverage, GRADE_MEANINGS, GRADE_LETTERS } from '../../lib/coverage.js';
+const cov = coverage({ events, matches: allMatches, players: allPlayers });
+const n = (c) => `${c} ${c === 1 ? 'game' : 'games'}`;
+---
+<Base title="How grades work">
+  <div class="prose">
+    <p class="kicker">Quality</p>
+    <h1>How grades work</h1>
+    <p>Each copy of a game gets a grade for its quality. A game is shown with its best copy. Letter grades are provisional: nobody has compared copies side by side yet.</p>
+    <ul class="gradelist">
+      {GRADE_LETTERS.map((l) => (
+        <li>
+          <span class="grade" data-grade={l}>{GRADE_WORDS[l]}<small aria-label={`grade ${l}`}>{l}</small></span>
+          <span>{GRADE_MEANINGS[l]}<span class="meta count">{l === 'X' ? n(cov.byGrade[l]) : `Best copy of ${n(cov.byGrade[l])} now`}</span></span>
+        </li>
+      ))}
+      <li>
+        <span class="grade" data-grade="none">Not graded</span>
+        <span>No copy is known, or a copy exists but nobody has graded it yet.<span class="meta count">{n(cov.ungraded)} now</span></span>
+      </li>
+    </ul>
+    <h2>Gaps</h2>
+    <p>A game counts as having a good copy when its best copy is Original, Re-encode or Degraded. Any other game is a gap: only a Damaged copy, an ungraded copy, no copy, or footage known to be gone. The <a href={href('help-wanted/')}>Help wanted</a> page lists the gaps that can still be filled.</p>
+    <h2>Grading a copy</h2>
+    <p>Grades are set in the catalog files, with a short note on why. If you think one is wrong, <a href={href('about/')}>see how to help</a> and send a fix.</p>
+  </div>
+</Base>

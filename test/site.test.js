@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCatalog } from '../tools/catalog/load.js';
 import { bestGrade } from '../tools/catalog/grades.js';
+const GRADE_WORDS = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost' };
 
 const FIXTURE = 'test/fixtures/catalog';
 const BASE = '/broodwar-archive/';
@@ -48,9 +49,49 @@ test('fixture catalog renders everything it knows', async (t) => {
       has(html, `href="${BASE}help-wanted/"`);
       for (const k of ["events", "players", "maps", "help-wanted"]) has(html, `href="${BASE}${k}/"`);
       has(html, 'Help fill the gaps');
+      has(html, `href="${BASE}about/"`);
+      has(html, `href="${BASE}how-grades-work/"`);
+      assert.ok(!html.includes('No video is hosted'), 'old link-only footer text is gone');
       has(html, 'href="https://github.com/thomas-tahk/broodwar-archive"');
       has(html, 'Source on GitHub');
     }
+  });
+
+  await t.test('home coverage numbers equal the catalog counts; search form targets Find with ?q=', () => {
+    const games = cat.matches.flatMap((m) => m.games ?? []);
+    const good = games.filter((g) => bestGrade(g) && bestGrade(g) !== 'D' && bestGrade(g) !== 'X').length;
+    const html = read('');
+    for (const [label, n] of [['Events', cat.events.length], ['Matches', cat.matches.length], ['Games', games.length], ['Players', cat.players.length]]) {
+      has(html, `<dt>${label}</dt><dd>${n}</dd>`);
+    }
+    has(html, `Games with a good copy</a></dt><dd>${Math.round((good / games.length) * 100)}%</dd>`);
+    assert.match(html, new RegExp(`<form[^>]*action="${BASE}find/"[^>]*method="get"`));
+    has(html, 'name="q"');
+  });
+
+  await t.test('about and grades pages exist with title, description and canonical', () => {
+    for (const [p, title] of [['about', 'About'], ['how-grades-work', 'How grades work']]) {
+      const html = read(p);
+      has(html, `<title>${title} · Brood War Archive</title>`);
+      assert.match(html, /<meta name="description" content="[^"]{20,}"/);
+      has(html, `<link rel="canonical" href="https://thomas-tahk.github.io${BASE}${p}/"`);
+    }
+  });
+
+  await t.test('grades page lists every grade the code defines, with counts from the catalog', () => {
+    const html = read('how-grades-work');
+    const games = cat.matches.flatMap((m) => m.games ?? []);
+    const n = (c) => `${c} ${c === 1 ? 'game' : 'games'}`;
+    const list = html.match(/<ul class="gradelist">[\s\S]*?<\/ul>/)?.[0] ?? '';
+    const rows = list.split('<li>').slice(1);
+    assert.equal(rows.length, Object.keys(GRADE_WORDS).length + 1, 'one row per grade plus not graded');
+    Object.entries(GRADE_WORDS).forEach(([l, word], i) => {
+      const count = games.filter((g) => bestGrade(g) === l).length;
+      has(rows[i], `data-grade="${l}"`);
+      has(rows[i], word);
+      has(rows[i], l === 'X' ? `>${n(count)}<` : `>Best copy of ${n(count)} now<`);
+    });
+    has(rows.at(-1), `>${n(games.filter((g) => !bestGrade(g)).length)} now<`);
   });
 
   await t.test('home is a front door: league menu, featured, timeline, latest', () => {
