@@ -100,7 +100,10 @@ export function stageTabs(matches) {
 
 /** [a, b] score numbers, or null when the score is missing or not N-N. */
 export const scorePair = (m) => (m.score && /^\d+-\d+$/.test(m.score) ? m.score.split('-') : null);
-export const scoreText = (m) => { const p = scorePair(m); return p ? `${p[0]}–${p[1]}` : m.score ?? '?–?'; };
+/** Score as "a–b" in the display order of the sides (`order` = sideIdx(m)); catalog order when omitted. */
+export const scoreText = (m, order = [0, 1]) => { const p = scorePair(m); return p ? `${p[order[0]]}–${p[order[1]]}` : m.score ?? '?–?'; };
+/** Winner's score first: "2-1" for a 1-2 catalog score when player[1] won. Raw score when it is not N-N or there is no winner. */
+export const winnerScore = (m) => { const p = scorePair(m); const w = m.players.indexOf(m.winner); return p && w >= 0 ? `${p[w]}-${p[1 - w]}` : m.score ?? null; };
 
 /** Race of side i when every known game agrees, else null (never the player's usual race). */
 export function sideRace(match, i) {

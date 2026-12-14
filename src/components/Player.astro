@@ -2,7 +2,7 @@
 // One player per game. Source adapters live in lib/player-sources.js (server) and `adapters` below (client).
 // Playable copies show a facade (no third-party request until tapped); the other states are designed panels.
 import Race from './Race.astro';
-import { COPY_KINDS, lengthOf, REPO_URL } from '../lib/catalog.js';
+import { COPY_KINDS, lengthOf, sideIdx, REPO_URL } from '../lib/catalog.js';
 import { formUrl } from '../lib/help.js';
 import { sourceOf, stateOf } from '../lib/player-sources.js';
 
@@ -15,6 +15,7 @@ const first = sources[firstIndex];
 const kindName = (c) => COPY_KINDS[c.kind] ?? c.kind;
 const pickerSub = (c) => [c.resolution, c.fps != null ? `${c.fps} fps` : null, lengthOf(c)].filter(Boolean).join(' · ') || 'Details unknown';
 const addCopy = formUrl(REPO_URL, 'copy', { recordId: match.fullId, game: game.set });
+const [r0, r1] = sideIdx(match).map((i) => game.races?.[i] ?? null);
 const poster = `Game ${game.set} · ${mapName}`;
 ---
 {state === 'lost' && (
@@ -36,7 +37,7 @@ const poster = `Game ${game.set} · ${mapName}`;
     <div class="ply" data-state={state} data-adapter={first.adapter} data-src={first.embed ?? ''} data-title={`Game ${game.set} video player`}>
       <button type="button" class="play facade" hidden={!first.embed} aria-label={`Play ${poster}`}>
         <span class="pgame">{poster}</span>
-        <span class="pmatch"><Race race={game.races?.[0] ?? null} /> v <Race race={game.races?.[1] ?? null} /></span>
+        <span class="pmatch"><Race race={r0} /> v <Race race={r1} /></span>
         <span class="ptri" aria-hidden="true">&#9654;</span>
         <span class="psrc" data-psrc>{first.label}</span>
       </button>

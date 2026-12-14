@@ -305,7 +305,7 @@ test('head tags never contain results (titles, meta, OG)', () => {
   const itemTitles = new Map(cat.items.map((i) => [`items/${i.id}`, i.title]));
   const pages = ['', 'find', 'help-wanted', ...cat.events.map((e) => `events/${e.id}`), ...cat.matches.map((m) => `matches/${m.event}/${m.id}`), ...cat.players.map((p) => `players/${p.id}`), ...cat.maps.map((m) => `maps/${m.id}`), ...cat.series.map((s) => `series/${s.id}`), ...itemTitles.keys()];
   const tagRe = /<title>([^<]*)<\/title>|<meta (?:name|property)="(?:description|og:[a-z:]*|twitter:[a-z:]*)" content="([^"]*)"/g;
-  const scoreRe = /(?<!parts? )(?<![\d.:\/-])\d{1,2}\s*[-–—]\s*\d{1,2}(?![\d.:\/-])/;
+  const scoreRe = /(?<!parts? )(?<![\d.:\/-])\d{1,2}\s*[-–—]\s*\d{1,2}(?![\d:\/-])(?!\.\d)/;
   const wordRe = /\b(won|wins?|winners?|winning|beat|beats|lost|loss|loses|defeat\w*|champion\w*|victor\w*)\b/i;
   for (const p of pages) {
     const head = read(p).split('</head>')[0];

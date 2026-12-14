@@ -121,7 +121,6 @@ function itemErrors(entry, known) {
   return errors;
 }
 
-
 function featuredErrors(entry, known) {
   const list = Array.isArray(entry.data.featured) ? entry.data.featured : [];
   return list.flatMap((f, i) => linkError(entry, `featured[${i}].ref`, f?.ref, known));

@@ -8,7 +8,7 @@ import Player from '../../../components/Player.astro';
 import Race from '../../../components/Race.astro';
 import ItemList from '../../../components/ItemList.astro';
 import Sources from '../../../components/Sources.astro';
-import { allMatches, events, maps, playerOf, hasPlayer, host, href, embedOf, COPY_KINDS, nameOf, stageOf, nextMatchOf, sideIdx, orderedPlayers } from '../../../lib/catalog.js';
+import { allMatches, events, maps, playerOf, hasPlayer, host, href, embedOf, COPY_KINDS, nameOf, stageOf, nextMatchOf, sideIdx, winnerScore, orderedPlayers } from '../../../lib/catalog.js';
 import { missingItems } from '../../../lib/help.js';
 import { bestGrade } from '../../../../tools/catalog/grades.js';
 
@@ -35,7 +35,7 @@ const refSources = [
 <Base title={`${a.name ?? 'Unknown'} vs ${b.name ?? 'Unknown'}`} nav="events">
   <p class="crumbs"><a href={href(`events/${match.event}/`)}>&larr; {event?.name ?? match.event}</a></p>
   <MatchHero match={match} />
-  <p class="meta">Date: {match.date ?? 'Unknown'} · Format: {match.format ?? 'Unknown'}<span class="res"> · Result: {match.winner ? `${playerOf(match.winner).name ?? 'Unknown'} won${match.score ? ` (${match.score})` : ''}` : 'Unknown'}</span></p>
+  <p class="meta">Date: {match.date ?? 'Unknown'} · Format: {match.format ?? 'Unknown'}<span class="res"> · Result: {match.winner ? `${playerOf(match.winner).name ?? 'Unknown'} won${winnerScore(match) ? ` (${winnerScore(match)})` : ''}` : 'Unknown'}</span></p>
 
   <div class="watchgrid">
     <div class="stage">

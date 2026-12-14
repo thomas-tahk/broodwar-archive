@@ -10,7 +10,7 @@ const out = process.env.OUT || path.join(os.tmpdir(), 'bw-results-screens');
 const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
 const WIN_YELLOW = 'rgb(255, 225, 77)';
 const TEXT_RES = [
-  /(?<!parts? )(?<![\d.:\/-])\d{1,2}\s*[-–—]\s*\d{1,2}(?![\d.:\/-])/i, // N-N score, any dash; "parts 1-2" (video parts) is not a score
+  /(?<!parts? )(?<![\d.:\/-])\d{1,2}\s*[-–—]\s*\d{1,2}(?![\d:\/-])(?!\.\d)/i, // N-N score, any dash; "parts 1-2" (video parts) is not a score
   /\b(won|wins?|winners?|winning|beat|beats|defeated|lost|loss|champion\w*|victor\w*)\b/i,
   /\bResult:/,
 ];
