@@ -15,6 +15,13 @@ const tmp = (prefix) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix
 let outDir;
 after(() => { for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true }); });
 const read = (p) => fs.readFileSync(`${outDir}/${p}/index.html`, 'utf8');
+
+/** Find data as the page sees it: manifest labels plus every shard's records, concatenated. */
+const readFind = () => {
+  const manifest = JSON.parse(fs.readFileSync(`${outDir}/find/manifest.json`, 'utf8'));
+  const records = manifest.shards.flatMap(({ key }) => JSON.parse(fs.readFileSync(`${outDir}/find/shards/${key}.json`, 'utf8')));
+  return { records, labels: manifest.labels, manifest };
+};
 const build = (catalogDir) => {
   outDir = tmp('bw-out-');
   execSync(`npm run build -- --outDir ${outDir}`, { env: { ...process.env, CATALOG_DIR: catalogDir }, stdio: 'pipe' });
@@ -200,7 +207,7 @@ test('fixture catalog renders everything it knows', async (t) => {
   });
 
   await t.test('Find item records point to the item page', () => {
-    const { records } = JSON.parse(fs.readFileSync(`${outDir}/find/records.json`, 'utf8'));
+    const { records } = readFind();
     assert.equal(records.find((r) => r.id === 'item:fixture-match-note').url, 'items/fixture-match-note/');
   });
 
@@ -322,13 +329,14 @@ test('real catalog: Find page, race matrix and embedded player', async (t) => {
 
   await t.test('Find page shell is linked from the header and points at the prebuilt list', () => {
     const html = read('find');
-    has(html, `data-json="${BASE}find/records.json"`);
+    has(html, `data-manifest="${BASE}find/manifest.json"`);
     has(html, 'id="q"');
     has(read(''), `href="${BASE}find/"`);
   });
 
-  await t.test('records.json lists every game, matchups sum to games with known races', () => {
-    const { records, labels } = JSON.parse(fs.readFileSync(`${outDir}/find/records.json`, 'utf8'));
+  await t.test('Find shards list every game, matchups sum to games with known races', () => {
+    const { records, labels, manifest } = readFind();
+    assert.deepEqual(manifest.shards.map((x) => x.count).reduce((a, b) => a + b), records.length);
     const gameRecs = records.filter((r) => r.kind === 'game');
     assert.equal(gameRecs.length, games.length);
     assert.equal(games.length, 64);

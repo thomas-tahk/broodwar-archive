@@ -22,12 +22,16 @@ function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 }
 
-// Find initial load = records.json + find/index.html + the _astro JS/CSS that page references (all gzipped).
+// Find initial load = everything fetched before the first result can render: find/index.html, the _astro
+// JS/CSS it references, manifest.json and ONE shard. The page fetches the newest year first (or the years in
+// the URL), so the worst case is the largest shard. All gzipped. The remaining shards load after first paint.
 function findInitialLoadGzip(dist) {
   const html = fs.readFileSync(path.join(dist, 'find', 'index.html'), 'utf8');
   const assets = [...html.matchAll(/(?:src|href)="[^"]*?(\/_astro\/[^"]+)"/g)].map((x) => path.join(dist, x[1]));
-  const files = [path.join(dist, 'find', 'records.json'), path.join(dist, 'find', 'index.html'), ...new Set(assets)];
-  return files.reduce((n, f) => n + zlib.gzipSync(fs.readFileSync(f)).length, 0);
+  const gz = (f) => zlib.gzipSync(fs.readFileSync(f)).length;
+  const shards = fs.readdirSync(path.join(dist, 'find', 'shards')).map((f) => gz(path.join(dist, 'find', 'shards', f)));
+  const files = [path.join(dist, 'find', 'manifest.json'), path.join(dist, 'find', 'index.html'), ...new Set(assets)];
+  return files.reduce((n, f) => n + gz(f), 0) + Math.max(...shards);
 }
 
 function measure(dist, buildSeconds) {

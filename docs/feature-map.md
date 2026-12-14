@@ -12,7 +12,7 @@ Features as a user names them, where they live in `src/`, and the e2e spec that 
 | Players index and a player page (games, items) | `/players/`, `/players/<id>/` | `src/pages/players/`, `Race.astro` | `screens`, `items`, `shoot` |
 | Maps index and a map page | `/maps/`, `/maps/<id>/` | `src/pages/maps/` | `screens`, `shoot` |
 | Items (interviews, articles) | `/items/<id>/` | `src/pages/items/[id].astro`, `ItemList.astro` | `items` |
-| Find a game: text search, league/year/map/matchup chips, shareable URL | `/find/` | `src/pages/find/index.astro`, `find/records.json.js`, `src/lib/search.js` | `screens`, `shoot` |
+| Find a game: text search, league/year/map/matchup chips, shareable URL | `/find/` | `src/pages/find/index.astro`, `find/manifest.json.js`, `find/shards/[key].json.js`, `src/lib/search.js` | `screens`, `find`, `shoot`. Index choice (year shards, not Pagefind): see the comment in `src/lib/search.js`. |
 | Help wanted: gaps with submit links | `/help-wanted/` | `src/pages/help-wanted.astro`, `src/lib/help.js` | none yet |
 | Site chrome: nav, footer, fonts, base-path links | every page | `src/layouts/Base.astro`, `src/styles/site.css`, `catalog.js` `href()` | `shoot` (any base) |
 | Hide results switch (header, remembered in localStorage, applied before first paint via `html.hide-results`; hooks `.res`, `.nores`, `.win`; featured `blurb_safe`) | every page | `src/layouts/Base.astro`, `src/styles/site.css`, `MatchRow/MatchHero/GameList.astro`, `find/index.astro` | `results` |
