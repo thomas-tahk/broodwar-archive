@@ -149,7 +149,8 @@ async function polishProblems(page, seen) {
   for (const li of lis) {
     if (li.field) { seen.fieldLabel++; if (/^[a-z_]+:/.test(li.text)) out.push(`Sources shows the raw key in "${li.text}"`); }
     if (li.wrapped) seen.wrapped++;
-    if (li.firstLineH > li.lineH * 1.6 || li.firstGap > li.lineH) out.push(`Sources bullet is not level with the first line of "${li.text}" (first line box ${Math.round(li.firstLineH)} px tall, ${Math.round(li.firstGap)} px below the li top)`);
+    // (a field row starts with its label, so the link may legitimately start on the next line)
+    if (!li.field && (li.firstLineH > li.lineH * 1.6 || li.firstGap > li.lineH)) out.push(`Sources bullet is not level with the first line of "${li.text}" (first line box ${Math.round(li.firstLineH)} px tall, ${Math.round(li.firstGap)} px below the li top)`);
   }
   const meta = await page.$$eval('main .meta', (ps) => ps.map((p) => p.textContent).filter((t) => /Language:/.test(t)));
   for (const t of meta) { seen.language++; if (/Language:\s*[a-z]{2}\b/.test(t)) out.push(`shows the language code in "${t.trim()}"`); }
@@ -157,10 +158,10 @@ async function polishProblems(page, seen) {
     seen.upnextGame++;
     if (/Last match in/.test(t)) out.push(`Up next offers another game but also says "Last match in": ${t.replace(/\s+/g, ' ').trim()}`);
   }
-  for (const m of await page.$$eval('nav.upnext a.un-match', (as) => as.filter((a) => /Next match/.test(a.textContent)).map((a) => ({ text: a.innerText, kids: a.children.length, lefts: [...(a.firstElementChild?.getClientRects() ?? [])].map((r) => r.left) })))) {
+  for (const m of await page.$$eval('nav.upnext a.un-match', (as) => as.filter((a) => /Next match/.test(a.textContent)).map((a) => ({ text: a.innerText, kids: a.children.length, wrapped: /^Next match:/.test(a.firstElementChild?.textContent ?? ''), lefts: [...(a.firstElementChild?.getClientRects() ?? [])].map((r) => r.left) })))) {
     seen.upnextMatch++;
     if (!/^Next match: \S/.test(m.text.replace(/\s+/g, ' '))) out.push(`"Next match" link lost the space after its label: "${m.text.replace(/\s+/g, ' ')}"`);
-    if (m.kids !== 1 || Math.max(...m.lefts) - Math.min(...m.lefts) > 2) out.push(`"Next match" link is split into columns: "${m.text.replace(/\s+/g, ' ')}"`);
+    if (m.kids !== 1 || !m.wrapped || Math.max(...m.lefts) - Math.min(...m.lefts) > 2) out.push(`"Next match" link is split into columns: "${m.text.replace(/\s+/g, ' ')}"`);
   }
   return out;
 }
@@ -309,7 +310,8 @@ async function findMatrix(browser, width) {
   await openFilters(page);
   const m = await page.evaluate(() => {
     const mx = document.querySelector('.mx');
-    const column = document.querySelector('.findfilters').getBoundingClientRect().width;
+    const cap = parseFloat(getComputedStyle(mx).maxWidth) || Infinity; // the matrix is deliberately capped at 34rem
+    const column = Math.min(document.querySelector('.findfilters').getBoundingClientRect().width, cap);
     const broken = [];
     for (const cell of mx.querySelectorAll(':scope > div, button')) {
       const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
