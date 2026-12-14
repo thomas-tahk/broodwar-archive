@@ -1,0 +1,36 @@
+---
+import Base from '../../../layouts/Base.astro';
+import GameList from '../../../components/GameList.astro';
+import ItemList from '../../../components/ItemList.astro';
+import Pager from '../../../components/Pager.astro';
+import Sources from '../../../components/Sources.astro';
+import { allMaps, gamesOnMap, flattenGroups, regroup, href } from '../../../lib/catalog.js';
+import { PAGE_SIZE, showingText } from '../../../lib/paging.js';
+
+// Games are paged (page 1 = /maps/<id>/, page 2 = /maps/<id>/2/ ...), newest event first.
+export function getStaticPaths({ paginate }) {
+  return allMaps.flatMap((map) =>
+    paginate(flattenGroups(gamesOnMap(map.id)), { params: { id: map.id }, props: { map }, pageSize: PAGE_SIZE.games }));
+}
+const { map, page } = Astro.props;
+const groups = regroup(page.data);
+const base = href(`maps/${map.id}/`);
+const name = map.name ?? map.id;
+---
+<Base title={page.currentPage > 1 ? `${name} · page ${page.currentPage}` : name} nav="maps">
+  <p class="crumbs"><a href={href('maps/')}>&larr; All maps</a></p>
+  <p class="kicker">Map</p>
+  <h1>{name}</h1>
+  <p class="meta">Version: {map.version ?? 'Unknown'}</p>
+  <h2>Games ({page.total})</h2>
+  {page.total === 0
+    ? <p class="state">No games recorded on this map yet.</p>
+    : <>
+        {page.lastPage > 1 && <p class="meta" data-range>Showing {showingText('game', 'games', page.currentPage, PAGE_SIZE.games, page.total, { withTotal: false })}, newest event first.</p>}
+        <Pager compact current={page.currentPage} last={page.lastPage} base={base} label="Game pages" />
+        <GameList groups={groups} />
+        <Pager current={page.currentPage} last={page.lastPage} base={base} label="Game pages" />
+      </>}
+  {page.currentPage === 1 && <ItemList ref={`map:${map.id}`} />}
+  {page.currentPage === 1 && <Sources sources={map.sources} fieldSources={map.field_sources} />}
+</Base>

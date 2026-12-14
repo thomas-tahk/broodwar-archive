@@ -1,0 +1,34 @@
+---
+import Base from '../../layouts/Base.astro';
+import Pager from '../../components/Pager.astro';
+import Race from '../../components/Race.astro';
+import { allPlayers, allMatches, href } from '../../lib/catalog.js';
+import { PAGE_SIZE, showingText } from '../../lib/paging.js';
+
+// Alphabetical, paged: page 1 = /players/, page 2 = /players/2/ ...
+export function getStaticPaths({ paginate }) {
+  const games = new Map();
+  for (const m of allMatches) for (const id of new Set(m.players)) games.set(id, (games.get(id) ?? 0) + m.games.length);
+  return paginate(allPlayers.map((p) => ({ ...p, games: games.get(p.id) ?? 0 })), { pageSize: PAGE_SIZE.players });
+}
+const { page } = Astro.props;
+---
+<Base title={page.currentPage > 1 ? `Players · page ${page.currentPage}` : 'Players'} nav="players" description="Every pro StarCraft: Brood War player in the archive.">
+  <p class="kicker">Brood War broadcast archive</p>
+  <h1>Players</h1>
+  {page.total === 0 ? <p class="state">No players in the catalog yet.</p> : (
+    <>
+      {page.lastPage > 1 && <p class="meta" data-range>Showing {showingText('player', 'players', page.currentPage, PAGE_SIZE.players, page.total)}, A to Z</p>}
+      <Pager compact current={page.currentPage} last={page.lastPage} base={href('players/')} label="Player pages" />
+      <ul class="rows">
+        {page.data.map((p) => (
+          <li><a class="row" href={href(`players/${p.id}/`)}>
+            <span class="sb"><span><Race race={p.race ?? null} /> {p.name ?? p.id}</span></span>
+            <span class="info">{p.hangul ?? 'Hangul unknown'} · {p.games} game{p.games === 1 ? '' : 's'}</span>
+          </a></li>
+        ))}
+      </ul>
+      <Pager current={page.currentPage} last={page.lastPage} base={href('players/')} label="Player pages" />
+    </>
+  )}
+</Base>

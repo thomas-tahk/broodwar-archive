@@ -147,20 +147,55 @@ export const siteName = (url) => (['youtube.com', 'youtu.be'].includes(host(url)
 const latestDate = (rows) => rows.reduce((max, r) => (r.match.date && r.match.date > max ? r.match.date : max), '');
 const byDateDesc = (a, b) => (b.match.date ?? '').localeCompare(a.match.date ?? '') || a.match.id.localeCompare(b.match.id) || a.game.set - b.game.set;
 
+const gameRowIndex = (keysOf) => {
+  const idx = new Map();
+  for (const match of catalog.matches) {
+    for (const game of match.games) {
+      for (const key of new Set(keysOf(match, game))) {
+        if (!idx.has(key)) idx.set(key, []);
+        idx.get(key).push({ match, game });
+      }
+    }
+  }
+  return idx;
+};
+// Built once on first use, so a player or map page costs its own games, not a scan of every match.
+let byPlayer; let byMap;
+const rowsOfPlayer = (id) => (byPlayer ??= gameRowIndex((m) => m.players)).get(id) ?? [];
+const rowsOnMap = (id) => (byMap ??= gameRowIndex((_, g) => [g.map].filter(Boolean))).get(id) ?? [];
+
 /**
- * Games matching `pick(match, game)`, grouped by event. Groups: latest known match date desc, then
- * year desc, then id. Rows inside a group: match date desc, undated last.
+ * Game rows grouped by event. Groups: latest known match date desc, then year desc, then id. Rows inside a group: match date desc, undated last.
  * [{ event, rows: [{ match, game }] }]
  */
-export function gamesGroupedByEvent(pick) {
-  const rows = catalog.matches.flatMap((match) => match.games.filter((g) => pick(match, g)).map((game) => ({ match, game })));
+function groupByEvent(rows) {
+  const buckets = new Map();
+  for (const r of rows) {
+    if (!buckets.has(r.match.event)) buckets.set(r.match.event, []);
+    buckets.get(r.match.event).push(r);
+  }
   return events
-    .map((event) => ({ event, rows: rows.filter((r) => r.match.event === event.id).sort(byDateDesc) }))
-    .filter((grp) => grp.rows.length)
+    .filter((event) => buckets.has(event.id))
+    .map((event) => ({ event, rows: buckets.get(event.id).sort(byDateDesc) }))
     .sort((a, b) => (b.event.year ?? 0) - (a.event.year ?? 0) || latestDate(b.rows).localeCompare(latestDate(a.rows)) || a.event.id.localeCompare(b.event.id));
 }
-export const gamesOfPlayer = (id) => gamesGroupedByEvent((m) => m.players.includes(id));
-export const gamesOnMap = (id) => gamesGroupedByEvent((_, g) => g.map === id);
+export const gamesOfPlayer = (id) => groupByEvent(rowsOfPlayer(id));
+export const gamesOnMap = (id) => groupByEvent(rowsOnMap(id));
+
+/** Groups flattened to one ordered list of { event, match, game } rows (what gets paged). */
+export const flattenGroups = (groups) => groups.flatMap((g) => g.rows.map((r) => ({ event: g.event, ...r })));
+/** Inverse of flattenGroups for one page: consecutive rows of the same event share a group. */
+export function regroup(rows) {
+  const groups = [];
+  for (const r of rows) {
+    if (groups.at(-1)?.event.id !== r.event.id) groups.push({ event: r.event, rows: [] });
+    groups.at(-1).rows.push({ match: r.match, game: r.game });
+  }
+  return groups;
+}
+
+/** Matches in the order the event page lists them: bracket rounds, then groups inside a round. */
+export const matchesInRoundOrder = (matches) => stageTabs(matches).flatMap((t) => t.groups.flatMap((g) => g.matches));
 
 /** Where a ref lives on the site. */
 export function refHref(type, record) {
