@@ -1,7 +1,10 @@
 ---
 import { href, REPO_URL } from '../lib/catalog.js';
 import { isNoindex, absoluteUrl, describePage, SITE_NAME, SHARE_IMAGE } from '../lib/site.js';
+import '../styles/fonts.css';
 import '../styles/site.css';
+import bodyFont from '../styles/fonts/barlow-400.woff2?url';
+import headingFont from '../styles/fonts/barlow-condensed-800.woff2?url';
 const { title, nav = null, description = null, noindex = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const fullTitle = `${title} · ${SITE_NAME}`;
@@ -37,9 +40,8 @@ const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/
     <meta name="twitter:description" content={desc} />
     <meta name="twitter:image" content={image} />
     <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('bw-hide-results')==='1')document.documentElement.classList.add('hide-results')}catch(e){}</script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;600;700&family=Noto+Sans+KR:wght@400;700&display=swap" />
+    <link rel="preload" href={bodyFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={headingFont} as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <header class="bar">
