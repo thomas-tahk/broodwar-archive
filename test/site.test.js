@@ -474,9 +474,17 @@ test('help-wanted: no Complete chip for an event whose only copies are grade D, 
   edit('events/fixture-cup.yaml', 'completeness: partial', 'completeness: complete');
   edit('events/fixture-big-2001.yaml', 'completeness: stub', 'completeness: complete'); // zero matches
   edit('matches/fixture-cup/semi.yaml', 'grade: C', 'grade: D');
+  edit('matches/fixture-cup/semi.yaml', 'players: [alpha, bravo]', 'players: [bravo, alpha]'); // winner listed first
+  edit('matches/fixture-cup/semi.yaml', 'score: "0-1"', 'score: "1-0"');
   build(dir);
   const index = read('help-wanted');
   const chipOf = (id) => /class="done"/.test(index.match(new RegExp(`<li data-event="${id}"[^>]*>[\\s\\S]*?</li>`))[0]);
   await t.test('grade D only: gap, no chip', () => assert.equal(chipOf('fixture-cup'), false));
   await t.test('zero matches catalogued: gap, no chip', () => assert.equal(chipOf('fixture-big-2001'), false));
+  await t.test('zero-match event help page says nothing is catalogued yet', () => has(read('help-wanted/fixture-big-2001'), 'No matches catalogued yet.'));
+  await t.test('help row lists sides alphabetically, not winner first', () => {
+    const page = read('help-wanted/fixture-cup');
+    has(page, 'Alpha vs Bravo');
+    assert.ok(!page.includes('Bravo vs Alpha'), 'winner-first order leaked');
+  });
 });

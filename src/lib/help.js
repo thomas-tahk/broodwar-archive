@@ -73,7 +73,7 @@ export function helpRows(events, matches) {
   for (const e of events) {
     if (unfinished(e)) add('event', e, e, COMPLETENESS_WORDS[e.completeness] ?? e.completeness);
     const short = e.expected_games != null ? e.expected_games - (gamesIn.get(e.id) ?? 0) : 0;
-    if (short > 0) add('games', e, e, `Games not catalogued yet: ${short} expected`);
+    if (short > 0) add('games', e, e, `Games not catalogued yet (${short} expected)`);
     else if (!matchCount.has(e.id)) add('games', e, e, 'Games not catalogued yet');
   }
   for (const m of matches) {

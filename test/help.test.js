@@ -91,7 +91,7 @@ test('a stub or partial event offers "add a missing match" even with no expected
 test('an event with fewer games catalogued than expected_games has a gap (so no Complete chip)', () => {
   const events = [{ ...ev('e', 'big', 2000, 'complete'), expected_games: 6 }];
   const rows = helpRows(events, [match('e', 'm', { games: [game(1), game(1)] })]);
-  assert.deepEqual(rows.map((r) => [r.type, r.recordId, r.detail]), [['games', 'e', 'Games not catalogued yet: 4 expected']]);
+  assert.deepEqual(rows.map((r) => [r.type, r.recordId, r.detail]), [['games', 'e', 'Games not catalogued yet (4 expected)']]);
 });
 
 test('a game with no copy inside a match whose other game has one is a gap', () => {
