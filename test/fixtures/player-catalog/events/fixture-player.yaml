@@ -1,0 +1,16 @@
+# Test fixture — fictional. One match whose five games cover every player state (e2e/player-states).
+id: fixture-player
+name: Fixture Player States 2003
+league: FIX
+sponsor: null
+year: 2003
+broadcaster: Example TV
+organizer: null
+expected_games: 5
+sources:
+  - url: https://example.com/fixture-player
+series: null
+tier: mid
+kind: individual-league
+tags: []
+completeness: partial

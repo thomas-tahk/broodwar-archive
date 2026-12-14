@@ -1,0 +1,4 @@
+# Test fixture — fictional. Not real data.
+featured:
+  - ref: event:fixture-player
+    blurb: Fixture blurb
