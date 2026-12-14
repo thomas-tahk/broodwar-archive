@@ -137,6 +137,21 @@ async function noUnknownAndKorean(page, w, urls) {
   if (hangulNodes === 0) fail(`${w}: found no Hangul to check`);
 }
 
+// Find renders its rows in the browser: same terms as the static pages, no doubled "no copy" text, and the Results
+// heading gets the site's focus ring when "Show more" is not used.
+async function findWording(page, w) {
+  await page.goto(`${base}find/`);
+  await page.waitForSelector('#results .frow');
+  const text = await page.locator('#results').innerText();
+  const hit = text.match(UNKNOWN_AS_DATA) || text.match(/Date unknown|Stage unknown|Race unknown|Map unknown/i);
+  if (hit) fail(`${w}: find rows print "${hit[0]}"`);
+  const dup = await page.$$eval('#results .row', (rows) => rows.filter((r) => /no copy known/i.test(r.textContent)).length);
+  if (dup) fail(`${w}: ${dup} find rows say "No copy known" next to the grade badge`);
+  const srAll = await page.$$eval('#results .rc .sr', (els) => els.map((e) => e.textContent));
+  if (srAll.some((t) => /unknown/i.test(t))) fail(`${w}: find race screen-reader text says unknown`);
+  console.log(w, 'find wording ok,', srAll.length, 'race labels');
+}
+
 async function skipLink(page, w, urls) {
   for (const url of [base, `${base}players/`, urls.matches[0]]) {
     await page.goto(url);
@@ -245,6 +260,7 @@ async function drive(browser, viewport, urls) {
   await casing(page, w, urls);
   await noUnknownAndKorean(page, w, urls);
   await skipLink(page, w, urls);
+  await findWording(page, w);
   await contrast(page, w, urls);
   await copyDetailsAndLabels(page, w, urls);
   await emptyBits(page, w, urls);

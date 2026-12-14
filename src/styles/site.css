@@ -8,7 +8,7 @@
 html{background:var(--bg)}
 body{margin:0;background:radial-gradient(1200px 500px at 70% -10%,#1a3bd0 0,transparent 60%) no-repeat,var(--bg);color:var(--fg);font:16px/1.5 Barlow,"Noto Sans KR",system-ui,sans-serif;overflow-wrap:anywhere;min-height:100vh}
 a{color:var(--accent)}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--win);outline-offset:2px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,h2[tabindex="-1"]:focus-visible{outline:3px solid var(--win);outline-offset:2px}
 button,select,input{font:inherit;color:inherit}
 input::placeholder{color:var(--mute);opacity:1}
 main{max-width:72rem;margin:0 auto;padding:1rem}
