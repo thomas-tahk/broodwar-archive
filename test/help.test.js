@@ -13,7 +13,7 @@ test('every help form uses a real template and prefills only real field ids of i
 });
 
 const ev = (id, tier, year, completeness = 'partial') => ({ id, tier, year, completeness, name: id });
-const game = (copies = 0, lost = false) => ({ set: 1, lost, copies: Array.from({ length: copies }, () => ({ url: 'x' })) });
+const game = (copies = 0, lost = false) => ({ set: 1, lost, copies: Array.from({ length: copies }, () => ({ url: 'x', grade: 'B' })) });
 const match = (event, id, over = {}) => ({
   id, event, fullId: `${event}/${id}`, completeness: 'complete', date: '2000-01-01', winner: 'a', score: '1-0', games: [game(1)], ...over,
 });
@@ -21,7 +21,7 @@ const match = (event, id, over = {}) => ({
 test('helpRows sorts big before mid before small, then year, then id', () => {
   const events = [ev('small-99', 'small', 1999), ev('big-02', 'big', 2002), ev('mid-01', 'mid', 2001), ev('big-01', 'big', 2001)];
   const rows = helpRows(events, []);
-  assert.deepEqual(rows.map((r) => r.recordId), ['big-01', 'big-02', 'mid-01', 'small-99']);
+  assert.deepEqual([...new Set(rows.map((r) => r.recordId))], ['big-01', 'big-02', 'mid-01', 'small-99']);
 });
 
 test('match rows inherit the event tier and year for sorting', () => {
@@ -96,7 +96,7 @@ test('an event with fewer games catalogued than expected_games has a gap (so no 
 
 test('a game with no copy inside a match whose other game has one is a gap', () => {
   const rows = helpRows([ev('e', 'big', 2000, 'complete')], [match('e', 'm', { games: [game(1), game(0)] })]);
-  assert.deepEqual(rows.map((r) => [r.type, r.detail]), [['nocopy', '1 of 2 games have no copy']]);
+  assert.deepEqual(rows.map((r) => [r.type, r.detail]), [['nocopy', '1 of 2 games have no known copy']]);
 });
 
 test('helpByEvent: an event is complete (no records) only when nothing about it or its matches is missing', () => {

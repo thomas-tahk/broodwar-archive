@@ -341,7 +341,7 @@ test('help-wanted: index counts gaps and links each event; event pages list each
   const edit = (f, from, to) => { const p = `${dir}/${f}`; fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(from, to)); };
   edit('events/fixture-league.yaml', 'completeness: complete', 'completeness: partial');
   edit('matches/fixture-league/ro8-a-1.yaml', 'completeness: complete', 'completeness: stub');
-  edit('events/fixture-big-2001.yaml', 'completeness: stub', 'completeness: complete'); // no matches, nothing missing: no gaps
+  edit('events/fixture-cup.yaml', 'completeness: partial', 'completeness: complete'); // one game with a grade C copy, as many games as expected: no gaps
   build(dir);
   const index = read('help-wanted');
   const unesc = (s) => s.replace(/&#38;|&amp;/g, '&');
@@ -353,9 +353,9 @@ test('help-wanted: index counts gaps and links each event; event pages list each
   })));
 
   await t.test('counts at top are pinned; every record is listed once', () => {
-    const counts = { event: 7, match: 1, nocopy: 4, nofields: 3 }; // + home and series fixture events
+    const counts = { event: 7, match: 1, nocopy: 5, nofields: 3, games: 5 }; // nocopy includes a match whose only copy is grade D; games = events with no matches // + home and series fixture events
     for (const [k, n] of Object.entries(counts)) has(index, `data-gap="${k}" data-count="${n}"`);
-    assert.equal(rows.length, 5); // matches only; the event's own gap is a note under its heading
+    assert.equal(rows.length, 6); // matches only; the event's own gap is a note under its heading
     assert.equal(new Set(rows.map((r) => r.record)).size, rows.length);
     assert.ok(read('help-wanted/fixture-league').includes('data-own-gap'));
   });
@@ -446,4 +446,17 @@ test('help-wanted: deleting a match from a complete event (fewer games than expe
     has(page, 'not catalogued');
     has(page, 'Add a missing match');
   });
+});
+
+test('help-wanted: no Complete chip for an event whose only copies are grade D, or that has no matches', async (t) => {
+  const dir = copyFixture();
+  const edit = (f, from, to) => { const p = `${dir}/${f}`; fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(from, to)); };
+  edit('events/fixture-cup.yaml', 'completeness: partial', 'completeness: complete');
+  edit('events/fixture-big-2001.yaml', 'completeness: stub', 'completeness: complete'); // zero matches
+  edit('matches/fixture-cup/semi.yaml', 'grade: C', 'grade: D');
+  build(dir);
+  const index = read('help-wanted');
+  const chipOf = (id) => /class="done"/.test(index.match(new RegExp(`<li data-event="${id}"[^>]*>[\\s\\S]*?</li>`))[0]);
+  await t.test('grade D only: gap, no chip', () => assert.equal(chipOf('fixture-cup'), false));
+  await t.test('zero matches catalogued: gap, no chip', () => assert.equal(chipOf('fixture-big-2001'), false));
 });

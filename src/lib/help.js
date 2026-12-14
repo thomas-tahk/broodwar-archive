@@ -1,4 +1,5 @@
 // Help-wanted gaps (issue #17). Pure: derived from events + matches, nothing stored.
+import { isGap } from '../../tools/catalog/grades.js';
 
 const TIER_RANK = { big: 0, mid: 1, small: 2 };
 /** The site's one place that maps a help action to an issue template and the fields to prefill from a record ("event" or "event/match").
@@ -20,6 +21,8 @@ export const GAP_TYPES = [
   { key: 'games', title: 'Events with games not catalogued yet', one: 'Event with games not catalogued yet', form: 'addmatch' },
 ];
 
+/** A game still needing a copy: not known lost and no copy graded A-C (a lone grade D copy still counts). */
+const needsCopy = (g) => !g.lost && isGap(g);
 const unfinished = (r) => r.completeness !== 'complete';
 const missingFields = (m) => [!m.date && 'date', !m.winner && 'winner', !m.score && 'score'].filter(Boolean);
 
@@ -40,7 +43,7 @@ export function missingItems(rec, eventMatches = []) {
   if (rec.event) {
     const miss = missingFields(rec);
     if (miss.length && !unfinished(rec)) items.push({ text: `Missing ${miss.join(', ')}.`, form: 'info', label: 'Help fill this' });
-    for (const g of rec.games.filter((x) => !x.lost && !(x.copies ?? []).length)) {
+    for (const g of rec.games.filter(needsCopy)) {
       items.push({ text: `Game ${g.set} has no known copy.`, form: 'copy', game: g.set, label: `Add a copy of game ${g.set}` });
     }
     return items;
@@ -65,14 +68,15 @@ export function helpRows(events, matches) {
     if (unfinished(e)) add('event', e, e, COMPLETENESS_WORDS[e.completeness] ?? e.completeness);
     const short = e.expected_games != null ? e.expected_games - (gamesIn.get(e.id) ?? 0) : 0;
     if (short > 0) add('games', e, e, `${short} expected ${short === 1 ? 'game' : 'games'} not catalogued`);
+    else if (!gamesIn.get(e.id)) add('games', e, e, 'no matches catalogued');
   }
   for (const m of matches) {
     const e = byEvent.get(m.event);
     const miss = missingFields(m);
     if (unfinished(m)) add('match', e, m, COMPLETENESS_WORDS[m.completeness] ?? m.completeness);
     else if (miss.length) add('nofields', e, m, `missing ${miss.join(', ')}`);
-    const bare = m.games.filter((g) => !g.lost && !(g.copies ?? []).length).length;
-    if (bare) add('nocopy', e, m, bare === m.games.length ? 'no copy known' : `${bare} of ${m.games.length} games have no copy`);
+    const bare = m.games.filter(needsCopy).length;
+    if (bare) add('nocopy', e, m, bare === m.games.length ? 'no known copy' : `${bare} of ${m.games.length} games have no known copy`);
   }
   return rows.sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier] || a.year - b.year || a.recordId.localeCompare(b.recordId));
 }
@@ -82,9 +86,10 @@ export function helpRecords(rows) {
   const byRecord = new Map();
   for (const r of rows) {
     const form = GAP_TYPES.find((t) => t.key === r.type).form;
-    if (!byRecord.has(r.recordId)) byRecord.set(r.recordId, { ...r, details: [], forms: [] });
+    if (!byRecord.has(r.recordId)) byRecord.set(r.recordId, { ...r, details: [], forms: [], types: [] });
     const rec = byRecord.get(r.recordId);
     rec.details.push(r.detail);
+    rec.types.push(r.type);
     if (!rec.forms.includes(form)) rec.forms.push(form);
   }
   return [...byRecord.values()];

@@ -7,10 +7,11 @@ import { helpRows, helpByEvent, splitEventRecords, GAP_TYPES } from '../../lib/h
 const rows = helpRows(events, allMatches);
 const sections = GAP_TYPES.map((t) => ({ ...t, count: rows.filter((r) => r.type === t.key).length }));
 const groups = helpByEvent(events, allMatches);
+const ownLabel = (own) => own.types.map((t, i) => (t === 'games' ? 'Games missing' : own.details[i])).join(' · ');
 const noun = (records) => {
   const { own, matches } = splitEventRecords(records);
   const n = matches.length;
-  const parts = [n > 0 && `${n} ${n === 1 ? 'match' : 'matches'} with gaps`, own && 'Event details incomplete'].filter(Boolean);
+  const parts = [n > 0 && `${n} ${n === 1 ? 'match' : 'matches'} with gaps`, own && ownLabel(own)].filter(Boolean);
   return parts.join(' · ');
 };
 ---
@@ -19,7 +20,7 @@ const noun = (records) => {
   <h1>Help wanted</h1>
   <p class="meta">Every gap is something you can help fill. Pick an event to see what is missing. Biggest events first.</p>
   <ul class="helpcounts" aria-label="Gap totals">
-    {sections.map((s) => <li data-gap={s.key} data-count={s.count}><b>{s.count}</b> {(s.count === 1 ? s.one : s.title).toLowerCase()}</li>)}
+    {sections.filter((s) => s.count > 0).map((s) => <li data-gap={s.key} data-count={s.count}><b>{s.count}</b> {(s.count === 1 ? s.one : s.title).toLowerCase()}</li>)}
   </ul>
   {rows.length === 0 && <p class="state">No known gaps right now. Nothing is missing from the catalog.</p>}
   <h2>Events</h2>

@@ -16,5 +16,12 @@ export function rangeText(current, size, total, { withTotal = true } = {}) {
   return withTotal ? `${range} of ${n(total)}` : range;
 }
 
+/** "games 101–200 of 3,000", or "game 101 of 101" for a one-item page (noun first, so it reads after "Showing"). */
+export function showingText(one, many, current, size, total, { withTotal = true } = {}) {
+  const first = (current - 1) * size + 1;
+  if (first < Math.min(total, current * size)) return `${many} ${rangeText(current, size, total, { withTotal })}`;
+  return `${one} ${first.toLocaleString('en-US')}${withTotal ? ` of ${total.toLocaleString('en-US')}` : ''}`;
+}
+
 /** URL path of page n under a base path that ends in "/": page 1 is the base itself, page 2 is "<base>2/". */
 export const pagePath = (base, n) => (n === 1 ? base : `${base}${n}/`);

@@ -21,15 +21,15 @@ const ev = (id, tier, completeness = 'complete') => ({ id, tier, year: 2000, com
 const match = (event, id, over = {}) => ({ id, event, fullId: `${event}/${id}`, completeness: 'complete', date: 'd', winner: 'a', score: '1-0', games: [{ set: 1, copies: [] }], ...over });
 
 test('helpRecords lists a match once with every detail and one form per kind', () => {
-  const rows = [{ type: 'nofields', recordId: 'e/m', detail: 'missing score' }, { type: 'nocopy', recordId: 'e/m', detail: 'no copy known' }, { type: 'match', recordId: 'e/n', detail: 'stub' }];
+  const rows = [{ type: 'nofields', recordId: 'e/m', detail: 'missing score' }, { type: 'nocopy', recordId: 'e/m', detail: 'no known copy' }, { type: 'match', recordId: 'e/n', detail: 'stub' }];
   const recs = helpRecords(rows);
   assert.equal(recs.length, 2);
-  assert.deepEqual([recs[0].details, recs[0].forms], [['missing score', 'no copy known'], ['info', 'copy']]);
+  assert.deepEqual([recs[0].details, recs[0].forms], [['missing score', 'no known copy'], ['info', 'copy']]);
 });
 
 test('helpByEvent: events with gaps first (big tier first), gap-free events last with no records', () => {
   const events = [ev('clean', 'big'), ev('small-gap', 'small', 'partial'), ev('big-gap', 'big', 'partial')];
-  const got = helpByEvent(events, [match('clean', 'm', { games: [{ set: 1, copies: [{ url: 'x' }] }] })]);
+  const got = helpByEvent(events, [match('clean', 'm', { games: [{ set: 1, copies: [{ url: 'x', grade: 'B' }] }] })]);
   assert.deepEqual(got.map((g) => [g.event.id, g.records.length]), [['big-gap', 1], ['small-gap', 1], ['clean', 0]]);
 });
 
@@ -74,4 +74,12 @@ test('matchesInRoundOrder: earlier rounds first, final last, tiebreakers with th
   assert.equal(ids.at(-1), 'f');
   assert.ok(ids.indexOf('s') > Math.max(ids.indexOf('q1'), ids.indexOf('q2'), ids.indexOf('t')));
   assert.deepEqual([...ids].sort(), ['f', 'q1', 'q2', 's', 't']);
+});
+
+import { showingText } from '../src/lib/paging.js';
+test('showingText: plural range, and a single item reads "match 101 of 101"', () => {
+  assert.equal(showingText('match', 'matches', 1, 100, 250), 'matches 1–100 of 250');
+  assert.equal(showingText('match', 'matches', 2, 100, 250, { withTotal: false }), 'matches 101–200');
+  assert.equal(showingText('match', 'matches', 2, 100, 101), 'match 101 of 101');
+  assert.equal(showingText('game', 'games', 2, 100, 101, { withTotal: false }), 'game 101');
 });

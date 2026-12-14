@@ -242,3 +242,4 @@ label.grp{display:block}
 .btn.alt:hover{background:var(--win)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .note{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .8rem;border:2px solid var(--accent2);padding:.6rem .8rem;margin:1rem 0}
+.chips a .mute{white-space:nowrap}
