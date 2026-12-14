@@ -1,4 +1,7 @@
-/* Self-hosted Barlow and Barlow Condensed (SIL OFL 1.1; licences in ./fonts/). Latin subset, woff2. Korean names fall back to the system font. */
+/* Self-hosted Barlow and Barlow Condensed (SIL OFL 1.1; licences in ./fonts/). Korean names fall back to the system font.
+   Source: npm @fontsource/barlow@5.3.1 and @fontsource/barlow-condensed@5.3.1 (latin files; Barlow 400/600/700, Condensed 700/800).
+   Code points: fontsource's latin range, U+0000-00FF, 0131, 0152-0153, 02BB-02BC, 02C6, 02DA, 02DC, 2000-206F, 2074, 20AC, 2122, 2191, 2193, 2212, 2215, FEFF, FFFD.
+   Hinting and extra name records dropped. Regenerate: see the header of tools/fonts/subset.py. */
 @font-face{font-family:Barlow;font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/barlow-400.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-style:normal;font-weight:600;font-display:swap;src:url(./fonts/barlow-600.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-style:normal;font-weight:700;font-display:swap;src:url(./fonts/barlow-700.woff2) format("woff2")}

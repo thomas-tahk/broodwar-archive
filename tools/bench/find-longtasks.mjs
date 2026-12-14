@@ -13,6 +13,7 @@ const { chromium } = require('playwright');
 const { serve } = require(path.join(REPO, 'test/e2e/serve.cjs'));
 const FULL = ['20000', '50000', '100000', '2000', '400', '300', '5000'];
 const base = '/broodwar-archive/';
+const LIMIT_MS = 1400;
 
 function buildFull(tmp) {
   const catalog = path.join(tmp, 'catalog'); const dist = path.join(tmp, 'dist');
@@ -41,6 +42,7 @@ async function measure(dist) {
   const sum = after.reduce((n, [, d]) => n + d, 0);
   const max = Math.max(0, ...after.map(([, d]) => d));
   console.log(`long tasks after FCP at 4x CPU: ${after.length} tasks, total ${(sum / 1000).toFixed(2)} s, longest ${Math.round(max)} ms`);
+  if (sum > LIMIT_MS) { console.log(`FAIL: ${(sum / 1000).toFixed(2)} s is above the ${LIMIT_MS / 1000} s pre-#37 baseline`); process.exitCode = 1; }
   return sum;
 }
 

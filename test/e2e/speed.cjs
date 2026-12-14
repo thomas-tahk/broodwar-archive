@@ -63,6 +63,28 @@ async function shardFailure(browser) {
   await page.close();
 }
 
+// Two years fail, then "Try again" succeeds: the total must equal a fresh load (no shard counted twice).
+async function retryCountsOnce(browser) {
+  const fresh = await mobilePage(browser);
+  await fresh.goto(`${base}find/`);
+  await loadedAll(fresh);
+  const want = await fresh.textContent('#count');
+  await fresh.close();
+  const page = await mobilePage(browser);
+  let broken = true;
+  await page.route(/\/find\/shards\/(2001|2007)\.json$/, (route) => (broken ? route.abort() : route.continue()));
+  await page.goto(`${base}find/`);
+  await page.waitForSelector('#failed:not([hidden])');
+  broken = false;
+  await page.click('#retry');
+  await page.waitForSelector('#failed', { state: 'hidden' });
+  await loadedAll(page);
+  const got = await page.textContent('#count');
+  console.log(`after retry: "${got}", fresh load: "${want}"`);
+  if (got !== want) fail(`retry gives "${got}", a fresh load gives "${want}"`);
+  await page.close();
+}
+
 // Hold every shard but the newest, focus a row, let the rest land: focus must stay on that row.
 async function rowFocusSurvivesShard(browser) {
   const page = await mobilePage(browser);
@@ -108,6 +130,7 @@ async function liveRegionOnce(browser) {
   const browser = await chromium.launch();
   await pageWeightAndHosts(browser);
   await shardFailure(browser);
+  await retryCountsOnce(browser);
   await rowFocusSurvivesShard(browser);
   await liveRegionOnce(browser);
   await browser.close();
