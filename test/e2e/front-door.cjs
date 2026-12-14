@@ -13,7 +13,7 @@ async function aboveTheFold(browser) {
   const page = await browser.newPage({ viewport: VIEW });
   await page.goto(base);
   const boxes = {
-    statement: page.getByText('keeps its own copies of matches'),
+    statement: page.getByText('Professional StarCraft: Brood War broadcasts'),
     search: page.getByRole('searchbox', { name: 'Search the archive' }),
     coverage: page.locator('dl.coverage'),
   };

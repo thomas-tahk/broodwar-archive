@@ -89,7 +89,7 @@ Per source segment:
 4. **Access copy** — from the master: deinterlace (`bwdif` default; QTGMC optional for hero matches), aspect correction, light denoise, modest non-hallucinatory upscale, HEVC via VideoToolbox, audio sync fix. AI upscaling is a future, optional, recorded knob.
 5. **Evidence** — before/after stills at identical timestamps; short technical notes on what was wrong and what was done.
 6. **Ledger** — sha256 of every input and output, recipe hash, tool versions, timestamp.
-7. **Publish** — upload master to tier 1, access copy to archive.org, write the Restoration record into the catalog.
+7. **Publish** — upload master to tier 1, access copy to our own storage (see §6), write the Restoration record into the catalog.
 
 ## 8. Site
 
@@ -112,7 +112,7 @@ Sketch:
 1. Catalog schema + validator + the slice's event entered by hand → verify: validator passes, deliberate bad file fails.
 2. Prospector finds and probes copies for those games → verify: Source/Segment records for each game, gaps visible.
 3. Restorer produces master + access copy + stills for one game → verify: before/after stills show a visible fix; checksums in ledger.
-4. Publish one game to tier 1 + archive.org → verify: archive.org item streams.
+4. Publish one game to tier 1 + our own access storage → verify: the access copy streams.
 5. Site builds match + event pages → verify: done-gate on the deployed site.
 6. Repeat 3–4 for the remaining slice games.
 

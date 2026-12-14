@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCatalog } from '../tools/catalog/load.js';
 import { bestGrade } from '../tools/catalog/grades.js';
+const GRADE_WORDS = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost' };
 
 const FIXTURE = 'test/fixtures/catalog';
 const BASE = '/broodwar-archive/';
@@ -60,9 +61,10 @@ test('fixture catalog renders everything it knows', async (t) => {
     const games = cat.matches.flatMap((m) => m.games ?? []);
     const good = games.filter((g) => bestGrade(g) && bestGrade(g) !== 'D' && bestGrade(g) !== 'X').length;
     const html = read('');
-    for (const [label, n] of [['Events', cat.events.length], ['Matches', cat.matches.length], ['Games', games.length], ['Players', cat.players.length], ['Games with a good copy', `${Math.round((good / games.length) * 100)}%`]]) {
+    for (const [label, n] of [['Events', cat.events.length], ['Matches', cat.matches.length], ['Games', games.length], ['Players', cat.players.length]]) {
       has(html, `<dt>${label}</dt><dd>${n}</dd>`);
     }
+    has(html, `Games with a good copy</a></dt><dd>${Math.round((good / games.length) * 100)}%</dd>`);
     assert.match(html, new RegExp(`<form[^>]*action="${BASE}find/"[^>]*method="get"`));
     has(html, 'name="q"');
   });
@@ -81,7 +83,13 @@ test('fixture catalog renders everything it knows', async (t) => {
     for (const w of ['Original', 'Re-encode', 'Degraded', 'Damaged', 'Footage lost']) has(html, w);
     const games = cat.matches.flatMap((m) => m.games ?? []);
     const ungraded = games.filter((g) => !bestGrade(g)).length;
-    has(html, `${ungraded} ${ungraded === 1 ? 'game' : 'games'} now`);
+    const list = html.match(/<ul class="gradelist">[\s\S]*?<\/ul>/)?.[0] ?? '';
+    const n = (c) => `${c} ${c === 1 ? 'game' : 'games'}`;
+    for (const l of Object.keys(GRADE_WORDS)) {
+      const count = games.filter((g) => bestGrade(g) === l).length;
+      assert.ok(new RegExp(`data-grade="${l}"[\\s\\S]*?Best copy of ${n(count)} now`).test(list), `gradelist: ${l} with ${n(count)}`);
+    }
+    has(list, `${n(ungraded)} now`);
   });
 
   await t.test('home is a front door: league menu, featured, timeline, latest', () => {
