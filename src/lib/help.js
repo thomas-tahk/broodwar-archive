@@ -19,7 +19,7 @@ export const GAP_TYPES = [
   { key: 'nocopy', title: 'Matches with a game lacking a good copy', one: 'Match with a game lacking a good copy', form: 'copy' },
   { key: 'nogames', title: 'Matches with no games catalogued', one: 'Match with no games catalogued', form: 'info' },
   { key: 'nofields', title: 'Matches missing a date, winner or score', one: 'Match missing a date, winner or score', form: 'info' },
-  { key: 'games', title: 'Games not catalogued yet', one: 'Games not catalogued yet', form: 'addmatch' },
+  { key: 'games', title: 'Events with games not catalogued yet', one: 'Event with games not catalogued yet', form: 'addmatch' },
 ];
 
 /** A game still needing a copy: not known lost and no copy graded A-C (a lone grade D copy still counts). */
