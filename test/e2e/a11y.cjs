@@ -189,6 +189,19 @@ async function findLayout(page, w) {
     if (g.firstTop >= g.innerH) fail(`${w}: first Find result starts at y=${Math.round(g.firstTop)}, below the fold (${g.innerH})`);
     if (g.resultsX < g.filtersRight) fail(`${w}: Find results are not beside the filters (results x ${Math.round(g.resultsX)} < filters right ${Math.round(g.filtersRight)})`);
   }
+  // Every row stays readable: no player name under the "vs" box or spilling out of its side, no scoreboard or item title squeezed into a sliver.
+  const rows = await page.$$eval('#results .row .sb', (sbs) => sbs.map((sb) => {
+    const box = sb.querySelector(':scope > b');
+    const sides = [...sb.querySelectorAll(':scope > span')];
+    const vs = box && box.getBoundingClientRect();
+    const hit = vs ? sides.filter((s) => { const r = s.getBoundingClientRect(); return r.right > vs.left + 1 && r.left < vs.right - 1; }).length : 0;
+    const spill = sides.filter((s) => s.scrollWidth > s.clientWidth + 1).length;
+    return { text: sb.textContent.trim().slice(0, 40), hit, spill, width: sb.getBoundingClientRect().width };
+  }));
+  for (const r of rows) {
+    if (r.hit || r.spill) fail(`${w}: Find row "${r.text}" has a name under the vs box or overflowing its side`);
+    if (w >= 1000 && r.width < 400) fail(`${w}: Find row "${r.text}" scoreboard is only ${Math.round(r.width)}px wide (squeezed)`);
+  }
   for (const [sel, label] of [['.chips button[aria-pressed="false"]:not([disabled]) .cnt', 'count'], ['.chips button[aria-pressed="true"] .cnt', 'count of a selected chip']]) {
     if (label !== 'count') await page.click('#f-year button:not([disabled])');
     const m = await page.locator(sel).first().evaluate((el) => {

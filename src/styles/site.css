@@ -302,4 +302,7 @@ label.grp{display:block}
 /* Find at desktop width: filters in a sidebar beside the results (stacked on phones) */
 @media(min-width:1000px){
   .findgrid{display:grid;grid-template-columns:21rem minmax(0,1fr);gap:0 1.5rem;align-items:start}
+  /* the results column is narrower than the page: date beside the scoreboard, info under it */
+  .findresults .row{grid-template-columns:8.5rem minmax(0,1fr)}
+  .findresults .row .info{grid-column:2;justify-content:flex-start}
 }
