@@ -31,8 +31,8 @@ const hasMeta = facts.length > 0 || linkedSeries || event.expected_games != null
   <h1>{event.name}</h1>
   {hasMeta && <p class="meta">
     {facts.join(' · ')}
-    {series.get(event.series) && <>{facts.length > 0 && ' · '}Series: <a href={href(`series/${event.series}/`)}>{series.get(event.series).name}</a></>}
-    {event.expected_games != null && <>{(facts.length > 0 || series.get(event.series)) && ' · '}Expected games: {event.expected_games}</>}
+    {linkedSeries && <>{facts.length > 0 && ' · '}Series: <a href={href(`series/${event.series}/`)}>{linkedSeries.name}</a></>}
+    {event.expected_games != null && <>{(facts.length > 0 || linkedSeries) && ' · '}Expected games: {event.expected_games}</>}
   </p>}
   {first && <MissingPanel record={event} matches={matches} />}
   {page.lastPage > 1 && <p class="meta" data-range>Showing {showingText('match', 'matches', page.currentPage, PAGE_SIZE.matches, page.total)}, in round order</p>}

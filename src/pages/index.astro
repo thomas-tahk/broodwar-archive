@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { events, allMatches, allPlayers, href, REPO_URL } from '../lib/catalog.js';
+import { events, allMatches, allPlayers, href, kindLabel, REPO_URL } from '../lib/catalog.js';
 import { coverage } from '../lib/coverage.js';
 import { leagueMenu, featuredCards, timeline, latestAdditions, capYear, yearHref, yearCounts } from '../lib/home.js';
 
@@ -57,7 +57,7 @@ const latest = latestAdditions();
               {y.bands.map((b) => <a class="band" href={b.href}>{b.label}</a>)}
               {y.chips.length > 0 && (
                 <ul class="chips">
-                  {y.chips.map((c) => <li><a href={c.href}>{c.label}<span class="mute"> · {c.kind}</span></a></li>)}
+                  {y.chips.map((c) => <li><a href={c.href}>{c.label}<span class="mute"> · {kindLabel(c.kind)}</span></a></li>)}
                 </ul>
               )}
               {y.hidden > 0 && <a class="more" href={yearHref(y.year)}>See all {yearCounts(y)} {y.year ? `from ${y.year}` : 'undated'} &rarr;</a>}
@@ -69,7 +69,7 @@ const latest = latestAdditions();
         <section aria-labelledby="latest-h">
           <h2 id="latest-h">Latest additions</h2>
           <ul class="chips">
-            {latest.map((c) => <li><a href={c.href}>{c.label}<span class="mute"> · {c.kind}</span></a></li>)}
+            {latest.map((c) => <li><a href={c.href}>{c.label}<span class="mute"> · {kindLabel(c.kind)}</span></a></li>)}
           </ul>
         </section>
       )}

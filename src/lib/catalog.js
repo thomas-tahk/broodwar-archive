@@ -65,7 +65,7 @@ export const NONE = '\u2014';
 /** "a · b" without the empty parts. */
 export const dotted = (...parts) => parts.filter(Boolean).join(' \u00b7 ');
 
-/** Display name for a player id; 'Unknown' when no name is known. */
+/** Sort and search key for a player id: the name, or 'Unknown' when none is recorded. Not for display: use shownName. */
 export const nameOf = (id) => playerOf(id).name ?? 'Unknown';
 /** Name to print: a dash when none is known ('Unknown' stays a search/sort key only, never shown as data). */
 export const shownName = (id) => playerOf(id).name ?? NONE;
@@ -122,7 +122,7 @@ export const copyCount = (m) => m.games.reduce((n, g) => n + (g.copies ?? []).le
 
 /** Plain-word quality labels (letter grades stay visible but small). */
 export const GRADE_WORDS = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost' };
-export const COPY_KINDS = { 'ogn-official': 'Original broadcast', 'ogn-ai-upscale': 'AI upscale', 'fan-upload': 'Fan upload', torrent: 'Torrent', other: 'Other copy' };
+export { COPY_KINDS, kindLabel } from './kinds.js';
 
 /** "41:25" when the grade note states a length; null otherwise (never guessed). */
 export const lengthOf = (c) => c.grade_note?.match(/(\d{1,2}:\d{2}(?::\d{2})?) long/)?.[1] ?? null;

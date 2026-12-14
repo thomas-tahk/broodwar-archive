@@ -34,4 +34,4 @@ Look at the screenshots (Read the PNGs); a 0-error exit alone is not proof of la
 Kill only the PID you started for serve.cjs. `shoot.cjs` and `run.cjs` serve in-process and stop themselves. Evidence dirs are kept. `dist/` is rebuilt each run (note: `npm run e2e` leaves the fixture build in `dist/`).
 
 ## Gaps
-The live YouTube iframe is requested for real (needs network); video playback is not asserted. Only Chromium is driven.
+The match page shows the player facade (the iframe loads only on click); video playback is not asserted. Only Chromium is driven.

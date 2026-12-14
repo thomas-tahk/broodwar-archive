@@ -18,7 +18,8 @@ import { href } from '../../lib/catalog.js';
     </div>
     <div id="empty" class="state" hidden>The catalog has no games or items yet.</div>
 
-    <div id="ui" hidden>
+    <div id="ui" class="findgrid" hidden>
+      <div class="findfilters">
       <label class="grp" for="q">Search</label>
       <input class="fsel qbox" id="q" type="search" autocomplete="off" placeholder="Player, event, map or title" />
 
@@ -41,6 +42,9 @@ import { href } from '../../lib/catalog.js';
       <div class="grp"><label for="f-player">Player</label></div>
       <select class="fsel" id="f-player"></select>
       <div><button type="button" class="ghost" id="clear">Clear filters</button></div>
+      </div>
+
+      <div class="findresults">
 
       <h2 id="results-h" tabindex="-1">Results</h2>
       <p id="count" class="meta"></p>
@@ -50,10 +54,12 @@ import { href } from '../../lib/catalog.js';
       <ul class="rows" id="results"></ul>
       <button type="button" class="ghost" id="more" hidden>Show more</button>
       <QualityLegend />
+      </div>
     </div>
   </div>
 
   <script>
+    import { kindLabel } from '../../lib/kinds.js';
     import { byKindDateId, createSearch, firstShardKey, fromParams, pruneSelection, toParams } from '../../lib/search.js';
 
     const root = document.getElementById('find');
@@ -96,15 +102,16 @@ import { href } from '../../lib/catalog.js';
 
     function itemRow(r) {
       return el('li', { className: 'frow' }, el('a', { className: 'row', href: root.dataset.base + r.url },
-        el('span', { className: 'when', textContent: `${cap(r.kind)} · ${r.date ? r.date.replaceAll('-', '.') : 'Undated'}` }),
+        el('span', { className: 'when', textContent: `${kindLabel(r.kind)} · ${r.date ? r.date.replaceAll('-', '.') : 'Undated'}` }),
         el('span', { className: 'sb', textContent: r.title }),
         el('span', { className: 'info', textContent: [r.eventName, r.mapName].filter(Boolean).join(' · ') || 'Item page with the original link' })));
     }
 
     function chip(facet, value, label, count, small, cell) {
       const on = (selection[facet] ?? []).includes(String(value));
-      const b = el('button', { type: 'button', ariaPressed: String(on), textContent: small ? '' : `${label} ${count}` });
+      const b = el('button', { type: 'button', ariaPressed: String(on), textContent: small ? '' : `${label} ` });
       b.dataset.facet = facet; b.dataset.value = value; b.dataset.count = count;
+      if (!small) b.append(el('span', { className: 'cnt', textContent: count }));
       if (cell) b.dataset.cell = cell;
       if (small) b.append(el('span', { ariaHidden: 'true' }, el('b', { textContent: count }), small), el('span', { className: 'sr', textContent: `${label}, ${count} results` }));
       if (!on && count === 0) b.disabled = true;
@@ -178,7 +185,7 @@ import { href } from '../../lib/catalog.js';
       $('count').textContent = `${results.length} ${noun}${loadingNote()}`;
       if (speak) announce(`${results.length} ${noun}`);
       fillMatrix(counts);
-      fillChips('kind', counts, (k) => (k === 'game' ? 'Games' : cap(k)));
+      fillChips('kind', counts, (k) => (k === 'game' ? 'Games' : kindLabel(k)));
       fillChips('year', counts, (y) => y);
       fillChips('league', counts, (l) => labels.league[l] ?? l);
       fillChips('tier', counts, (t) => TIER[t] ?? t);

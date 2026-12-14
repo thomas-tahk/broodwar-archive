@@ -223,7 +223,7 @@ test('fixture catalog renders everything it knows', async (t) => {
   await t.test('item page shows kind, date, linked records and every external url', () => {
     const interview = read('items/fixture-interview');
     has(interview, 'Fixture interview');
-    has(interview, 'interview</p>');
+    has(interview, 'Item // Interview');
     has(interview, `href="${BASE}players/alpha/"`);
     has(interview, `href="${BASE}events/fixture-league/"`);
     has(interview, `href="${BASE}maps/map-one/"`);

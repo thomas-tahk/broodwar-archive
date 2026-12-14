@@ -111,14 +111,32 @@ async function casing(page, w, urls) {
   await page.screenshot({ path: `${out}/casing-player-${w}.png` });
 }
 
+// Visible text with an empty slot in a "a · b" line ("· ·", a leading or trailing "·"), or a raw kebab-case catalog key.
+const RAW_KEYS = ['forum-thread', 'showmatch-vod', 'ogn-official', 'ogn-ai-upscale', 'fan-upload'];
+function stray(text) {
+  const out = [];
+  for (const line of text.split('\n').map((l) => l.trim())) {
+    if (/\u00b7\s*\u00b7/.test(line)) out.push(`has an empty slot in "${line}"`);
+  }
+  for (const key of RAW_KEYS) if (new RegExp(key, 'i').test(text)) out.push(`shows the raw key "${key}"`);
+  return out;
+}
+
+// A dangling "·" is judged per element (textContent), not per rendered line: flex children print on their own lines.
+const danglingDots = (page) => page.$$eval('main a, main li, main p, main small, main dd, main .info, main .when, main h1', (els) => els
+  .map((e) => e.textContent.replace(/\s+/g, ' ').trim())
+  .filter((t) => /^\u00b7|\u00b7$/.test(t)));
+
 async function noUnknownAndKorean(page, w, urls) {
-  const pages = [base, `${base}events/`, `${base}players/`, `${base}maps/`, `${base}help-wanted/`, ...urls.events, ...urls.players, ...urls.maps, ...urls.matches, ...urls.series, ...urls.years, ...urls.items, ...urls.help, ...urls.years];
+  const pages = [base, `${base}events/`, `${base}players/`, `${base}maps/`, `${base}help-wanted/`, ...urls.events, ...urls.players, ...urls.maps, ...urls.matches, ...urls.series, ...urls.years, ...urls.items, ...urls.help];
   let hangulNodes = 0;
   for (const url of pages) {
     await page.goto(url);
     const text = await page.locator('main').innerText();
     const hit = text.match(UNKNOWN_AS_DATA);
     if (hit) fail(`${w}: ${url} prints "${hit[0].replace(/\s+/g, ' ')}"`);
+    for (const problem of stray(text)) fail(`${w}: ${url} ${problem}`);
+    for (const t of await danglingDots(page)) fail(`${w}: ${url} has a dangling separator in "${t}"`);
     const bad = await page.evaluate(() => {
       const re = /[ᄀ-ᇿ㄰-㆏가-힯]/;
       const found = []; let n = 0;
@@ -137,8 +155,8 @@ async function noUnknownAndKorean(page, w, urls) {
   if (hangulNodes === 0) fail(`${w}: found no Hangul to check`);
 }
 
-// Find renders its rows in the browser: same terms as the static pages, no doubled "no copy" text, and the Results
-// heading gets the site's focus ring when "Show more" is not used.
+// Find renders its rows in the browser: same terms as the static pages, no doubled "no copy" text, readable kind
+// labels in the facets and rows, and (findLayout) the filters beside the results at desktop width.
 async function findWording(page, w) {
   await page.goto(`${base}find/`);
   await page.waitForSelector('#results .frow');
@@ -149,7 +167,62 @@ async function findWording(page, w) {
   if (dup) fail(`${w}: ${dup} find rows say "No copy known" next to the grade badge`);
   const srAll = await page.$$eval('#results .rc .sr', (els) => els.map((e) => e.textContent));
   if (srAll.some((t) => /unknown/i.test(t))) fail(`${w}: find race screen-reader text says unknown`);
+  for (const problem of stray(await page.locator('#ui').innerText())) fail(`${w}: find ${problem}`);
+  for (const kind of await page.$$eval('#f-kind button:not([disabled])', (bs) => bs.map((b) => b.dataset.value))) {
+    await page.click(`#f-kind button[data-value="${kind}"]`);
+    for (const problem of stray(await page.locator('#results').innerText())) fail(`${w}: find rows of kind ${kind} ${problem}`);
+    await page.click(`#f-kind button[data-value="${kind}"]`);
+  }
   console.log(w, 'find wording ok,', srAll.length, 'race labels');
+}
+
+// Find at desktop width: filters in a sidebar, first result above the fold; facet counts dimmer but readable.
+async function findLayout(page, w) {
+  await page.goto(`${base}find/`);
+  await page.waitForSelector('#results .frow');
+  const g = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    return { filtersX: r('.findfilters').x, filtersRight: r('.findfilters').right, resultsX: r('#results').x, firstTop: r('#results .row').top, innerH: innerHeight };
+  });
+  console.log(w, 'find layout', JSON.stringify(g));
+  if (w >= 1000) {
+    if (g.firstTop >= g.innerH) fail(`${w}: first Find result starts at y=${Math.round(g.firstTop)}, below the fold (${g.innerH})`);
+    if (g.resultsX < g.filtersRight) fail(`${w}: Find results are not beside the filters (results x ${Math.round(g.resultsX)} < filters right ${Math.round(g.filtersRight)})`);
+  }
+  for (const [sel, label] of [['.chips button[aria-pressed="false"]:not([disabled]) .cnt', 'count'], ['.chips button[aria-pressed="true"] .cnt', 'count of a selected chip']]) {
+    if (label !== 'count') await page.click('#f-year button:not([disabled])');
+    const m = await page.locator(sel).first().evaluate((el) => {
+      let bg = 'rgb(7, 18, 58)'; for (let n = el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (!/^rgba\([^)]*,\s*0\)$/.test(c)) { bg = c; break; } }
+      return { color: getComputedStyle(el).color, bg, label: el.parentElement.textContent };
+    });
+    const r = ratio(over(rgb(m.color), rgb(m.bg)), rgb(m.bg));
+    console.log(w, label, `"${m.label}"`, r.toFixed(2));
+    if (r < TEXT_CONTRAST) fail(`${w}: ${label} contrast ${r.toFixed(2)} < ${TEXT_CONTRAST}`);
+  }
+  const apart = await page.$$eval('.chips button .cnt', (cs) => cs.filter((c) => getComputedStyle(c).marginLeft === '0px').length);
+  if (apart) fail(`${w}: ${apart} facet counts are not set apart from their labels`);
+}
+
+// The Results heading takes the site's focus ring (the Show more announce check is in speed-scale.cjs, which has enough rows to page).
+async function findFocusAndMore(page, w) {
+  await page.goto(`${base}find/`);
+  await page.waitForSelector('#results .frow');
+  await page.keyboard.press('Tab');
+  const ring = await page.$eval('#results-h', (h) => { h.focus(); const cs = getComputedStyle(h); return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor }; });
+  console.log(w, 'results heading focus ring', JSON.stringify(ring));
+  if (ring.style === 'auto' || ring.width !== '3px') fail(`${w}: Results heading focus ring is the browser default: ${JSON.stringify(ring)}`);
+}
+
+// The Korean line under a scoreboard name keeps a gap from the name's underline.
+async function koreanGap(page, w, urls) {
+  let checked = 0;
+  for (const url of [...urls.matches.slice(0, 8), ...urls.events.slice(0, 3)]) {
+    await page.goto(url);
+    const gaps = await page.$$eval('.hero .pl', (pls) => pls.map((p) => { const a = p.querySelector('.plink'); const s = p.querySelector('small'); return a && s ? s.getBoundingClientRect().top - a.getBoundingClientRect().bottom : null; }).filter((g) => g !== null));
+    for (const g of gaps) { checked++; if (g < 6) fail(`${w}: ${url} Korean line is ${Math.round(g)} px under the name (needs 6)`); }
+  }
+  console.log(w, 'name-to-Korean gaps checked', checked);
+  if (checked === 0) fail(`${w}: no hero name with a Korean line to check`);
 }
 
 async function skipLink(page, w, urls) {
@@ -182,7 +255,7 @@ async function measureControl(page, selector) {
 }
 
 async function ctlBorder(page, w, selector, label) {
-  const m = await page.locator(selector).first().evaluate((el) => { const cs = getComputedStyle(el); const w = cs.borderTopWidth; return { border: cs.borderTopColor, bw: w, page: getComputedStyle(document.body).backgroundColor }; });
+  const m = await page.locator(selector).first().evaluate((el) => { const cs = getComputedStyle(el); return { border: cs.borderTopColor, bw: cs.borderTopWidth, page: getComputedStyle(document.body).backgroundColor }; });
   const r = ratio(over(rgb(m.border), rgb(m.page)), rgb(m.page));
   console.log(w, label, 'border', r.toFixed(2));
   if (r < UI_CONTRAST) fail(`${w}: ${label} border ${r.toFixed(2)} < ${UI_CONTRAST}`);
@@ -261,6 +334,9 @@ async function drive(browser, viewport, urls) {
   await noUnknownAndKorean(page, w, urls);
   await skipLink(page, w, urls);
   await findWording(page, w);
+  await findLayout(page, w);
+  await findFocusAndMore(page, w);
+  await koreanGap(page, w, urls);
   await contrast(page, w, urls);
   await copyDetailsAndLabels(page, w, urls);
   await emptyBits(page, w, urls);
