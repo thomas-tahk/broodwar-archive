@@ -60,7 +60,7 @@ test('formUrl: each form prefills exactly its own fields', () => {
 });
 
 test('missingItems: complete event none; stub event with expected games; match without copy', () => {
-  assert.deepEqual(missingItems(ev('e', 'big', 2000, 'complete')), []);
+  assert.deepEqual(missingItems(ev('e', 'big', 2000, 'complete'), [match('e', 'm')]), []);
   const stub = { ...ev('e', 'big', 2000, 'stub'), expected_games: 5 };
   assert.deepEqual(missingItems(stub, [match('e', 'm')]).map((i) => i.form), ['info', 'addmatch']);
   const m = match('e', 'm', { games: [game(1), { ...game(0), set: 2 }, { ...game(0, true), set: 3 }] });
