@@ -177,7 +177,7 @@ h2{font-size:1.8rem;color:var(--fg);margin:1.8rem 0 .6rem}
 .leagues a{display:inline-flex;align-items:center;min-height:44px;padding:0 1rem;background:var(--panel);border-bottom:4px solid var(--accent2);color:var(--fg);font:700 1.2rem "Barlow Condensed",sans-serif;text-transform:uppercase;text-decoration:none}
 .leagues a:hover{background:var(--accent);color:#000}
 .cards,.years,.chips{list-style:none;padding:0;margin:0}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.5rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.5rem;align-items:start}
 .cards a{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;height:100%;min-height:44px;padding:.7rem .8rem;background:var(--panel);border-left:6px solid var(--accent2);color:var(--fg);text-decoration:none}
 .cards strong{font:800 1.4rem "Barlow Condensed",sans-serif;text-transform:uppercase}
 .years>li{padding:.6rem 0;border-top:2px solid var(--line)}
@@ -238,3 +238,12 @@ label.grp{display:block}
 .nf-actions{display:flex;flex-wrap:wrap;gap:.8rem;justify-content:center;margin:0}
 .btn.alt{background:var(--accent)}
 .btn.alt:hover{background:var(--win)}
+/* results toggle: html.hide-results is set before first paint (Base.astro head script) */
+.nores{display:none}
+.hide-results .nores{display:revert}
+.hide-results .res{display:none!important}
+.hide-results .win,.hide-results .hero .pl.win{color:inherit}
+.rtoggle{margin-left:auto;min-height:44px;padding:0 1rem;background:var(--panel);color:var(--fg);border:2px solid var(--accent);font:700 1.1rem "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.05em;cursor:pointer}
+.rtoggle[aria-pressed=true]{background:var(--accent);color:#000}
+.rtoggle .on{display:none;margin-left:.5rem;padding:0 .4rem;background:#000;color:var(--accent);font-size:.9rem}
+.rtoggle[aria-pressed=true] .on{display:inline-block}

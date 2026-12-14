@@ -36,7 +36,7 @@ const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={desc} />
     <meta name="twitter:image" content={image} />
-    <script is:inline>document.documentElement.classList.add('js')</script>
+    <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('bw-hide-results')==='1')document.documentElement.classList.add('hide-results')}catch(e){}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;600;700&family=Noto+Sans+KR:wght@400;700&display=swap" />
@@ -47,7 +47,19 @@ const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/
       <nav class="nav" aria-label="Main">
         {links.map(([p, label, key]) => <a href={href(p)} aria-current={nav === key ? 'page' : undefined}>{label}</a>)}
       </nav>
+      <button type="button" class="rtoggle js-only" id="rtoggle" aria-pressed="false">Hide results<span class="on" aria-hidden="true">ON</span></button>
     </header>
+    <script is:inline>
+      (function () {
+        var root = document.documentElement, b = document.getElementById('rtoggle');
+        b.setAttribute('aria-pressed', root.classList.contains('hide-results') ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          var on = root.classList.toggle('hide-results');
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          try { localStorage.setItem('bw-hide-results', on ? '1' : '0'); } catch (e) {}
+        });
+      })();
+    </script>
     <main><slot /></main>
     <footer class="foot">
       <p>Link index. No video is hosted here: players are embedded from YouTube or archive.org, and every “Watch on” link opens the original.</p>

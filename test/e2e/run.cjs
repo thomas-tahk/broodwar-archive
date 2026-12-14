@@ -2,7 +2,7 @@
 //   real catalog    -> screens.cjs, items.cjs, deeplinks.cjs, player.cjs, find.cjs
 //   fixture catalog -> events.cjs
 //   player fixture  -> player-states.cjs (one match, every player state)
-// Env: SITE_BASE (default /broodwar-archive/), E2E_ONLY=screens|items|deeplinks|player|find|events|player-states, OUT (screenshot dir).
+// Env: SITE_BASE (default /broodwar-archive/), E2E_ONLY=screens|items|deeplinks|player|find|results|events|player-states, OUT (screenshot dir).
 const { spawn, spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { serve } = require('./serve.cjs');
@@ -11,7 +11,7 @@ const root = path.join(__dirname, '..', '..');
 const base = process.env.SITE_BASE ?? '/broodwar-archive/';
 const only = process.env.E2E_ONLY;
 const SUITES = [
-  { catalog: 'catalog', label: 'real catalog', specs: ['screens', 'items', 'deeplinks', 'player', 'find'] },
+  { catalog: 'catalog', label: 'real catalog', specs: ['screens', 'items', 'deeplinks', 'player', 'find', 'results'] },
   { catalog: 'test/fixtures/catalog', label: 'fixture catalog', specs: ['events'] },
   { catalog: 'test/fixtures/player-catalog', label: 'player-states fixture catalog', specs: ['player-states'] },
 ];

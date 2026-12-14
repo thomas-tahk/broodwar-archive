@@ -1,13 +1,13 @@
 ---
 // Help wanted (issue #17): every gap in the catalog, with a link to the record and a prefilled issue form.
 import Base from '../layouts/Base.astro';
-import { events, allMatches, href, nameOf, stageOf, REPO_URL } from '../lib/catalog.js';
+import { events, allMatches, href, nameOf, orderedPlayers, stageOf, REPO_URL } from '../lib/catalog.js';
 import { helpRows, formUrl, GAP_TYPES } from '../lib/help.js';
 
 const rows = helpRows(events, allMatches);
 const eventName = new Map(events.map((e) => [e.id, e.name]));
 const sections = GAP_TYPES.map((t) => ({ ...t, rows: rows.filter((r) => r.type === t.key) }));
-const labelOf = (r) => (r.isMatch ? `${r.rec.players.map(nameOf).join(' vs ')} · ${stageOf(r.rec)}` : r.rec.name);
+const labelOf = (r) => (r.isMatch ? `${orderedPlayers(r.rec).map(nameOf).join(' vs ')} · ${stageOf(r.rec)}` : r.rec.name);
 const recordHref = (r) => href(r.isMatch ? `matches/${r.event}/${r.id}/` : `events/${r.id}/`);
 ---
 <Base title="Help wanted" nav="help">

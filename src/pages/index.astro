@@ -24,7 +24,7 @@ const latest = latestAdditions();
           <h2 id="featured-h">Featured</h2>
           <ul class="cards">
             {cards.map((c) => (
-              <li><a href={c.href}><span class="tick cy"><span>{c.type}</span></span><strong>{c.label}</strong>{c.blurb && <span class="meta">{c.blurb}</span>}</a></li>
+              <li><a href={c.href}><span class="tick cy"><span>{c.type}</span></span><strong>{c.label}</strong>{c.blurb && <span class="meta res">{c.blurb}</span>}{c.blurbSafe && <span class={`meta ${c.blurb ? 'nores' : ''}`}>{c.blurbSafe}</span>}</a></li>
             ))}
           </ul>
         </section>

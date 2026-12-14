@@ -1,3 +1,4 @@
+import { sideIndexes } from '../catalog/sides.js';
 import { bestGrade } from '../catalog/grades.js';
 import { itemYear } from '../catalog/itemYear.js';
 import { byKindDateId, shardKey } from '../../src/lib/search.js';
@@ -31,7 +32,11 @@ const leagueAka = (event, seriesById) => {
 
 function gameRecord(match, game, ctx) {
   const event = ctx.events.get(match.event);
-  const names = match.players.map((id) => ctx.players.get(id)?.name ?? null);
+  const nameOfId = (id) => ctx.players.get(id)?.name ?? null;
+  const order = sideIndexes(match.players, nameOfId);
+  const players = order.map((i) => match.players[i]);
+  const names = players.map(nameOfId);
+  const races = order.map((i) => game.races?.[i] ?? null);
   return {
     id: `game:${match.event}/${match.id}#${game.set}`,
     kind: 'game',
@@ -40,10 +45,10 @@ function gameRecord(match, game, ctx) {
     date: match.date,
     stage: [match.stage, match.group && `Group ${match.group}`].filter(Boolean).join(' · ') || null,
     set: game.set,
-    players: match.players,
+    players,
     names,
-    aka: match.players.map((id) => ctx.players.get(id)?.hangul).filter(Boolean).concat(leagueAka(event, ctx.series)),
-    races: game.races ?? [null, null],
+    aka: players.map((id) => ctx.players.get(id)?.hangul).filter(Boolean).concat(leagueAka(event, ctx.series)),
+    races,
     winner: game.winner ?? null,
     event: event.id,
     eventName: event.name,

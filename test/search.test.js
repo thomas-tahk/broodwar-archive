@@ -120,9 +120,9 @@ const mini = (over = {}) => ({
 test('null player keeps positions: names/players stay aligned, facets skip the null', () => {
   const { records } = buildRecords(mini());
   const g = records[0];
-  assert.deepEqual(g.players, [null, 'alpha']);
-  assert.deepEqual(g.names, [null, 'Alpha']);
-  assert.equal(g.title, 'Unknown vs Alpha');
+  assert.deepEqual(g.players, ['alpha', null]); // display order is by name, not catalog order (see tools/catalog/sides.js)
+  assert.deepEqual(g.names, ['Alpha', null]);
+  assert.equal(g.title, 'Alpha vs Unknown');
   const s = createSearch(records);
   assert.equal(s('alpha').results.length, 1);
   assert.deepEqual(Object.keys(s('').counts.player), ['alpha']);

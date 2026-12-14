@@ -3,7 +3,7 @@
 import GradeBadge from './GradeBadge.astro';
 import QualityLegend from './QualityLegend.astro';
 import { bestGrade, isGap } from '../../tools/catalog/grades.js';
-import { href, nameOf, stageOf, REPO_URL } from '../lib/catalog.js';
+import { href, nameOf, orderedPlayers, stageOf, REPO_URL } from '../lib/catalog.js';
 import { formUrl } from '../lib/help.js';
 
 const { event, matches } = Astro.props;
@@ -12,7 +12,7 @@ const cells = matches.flatMap((m) =>
     url: href(`matches/${m.event}/${m.id}/#game-${g.set}`),
     copyUrl: formUrl(REPO_URL, 'copy', { recordId: m.fullId, game: g.set }),
     set: g.set,
-    who: m.players.map(nameOf).join(' vs '),
+    who: orderedPlayers(m).map(nameOf).join(' vs '),
     stage: stageOf(m),
     game: `G${g.set}`,
     grade: bestGrade(g),

@@ -65,6 +65,6 @@ test('years descend and the unknown year is last', () => {
 test('featured: dangling refs are skipped, order kept, empty stays empty', () => {
   const describe = ({ record }) => ({ label: record.id, href: `/${record.id}/` });
   const cards = featuredFrom([{ ref: 'event:gone' }, { ref: 'event:e1', blurb: 'hi' }], resolve, describe);
-  assert.deepEqual(cards, [{ type: 'event', label: 'e1', href: '/e1/', blurb: 'hi' }]);
+  assert.deepEqual(cards, [{ type: 'event', label: 'e1', href: '/e1/', blurb: 'hi', blurbSafe: null }]);
   assert.deepEqual(featuredFrom([], resolve, describe), []);
 });
