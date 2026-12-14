@@ -229,7 +229,7 @@ test('fixture catalog renders everything it knows', async (t) => {
     has(interview, `href="${BASE}maps/map-one/"`);
     has(interview, 'href="https://example.com/fixture-interview" target="_blank" rel="noopener noreferrer"');
     const note = read('items/fixture-match-note');
-    has(note, 'article · 2000.06.02');
+    has(note, 'Article · 2000.06.02');
     has(note, `href="${BASE}matches/fixture-cup/semi/"`);
     has(note, 'href="https://example.com/fixture-match-note-mirror"');
     has(note, 'Open on example.com (1)');
