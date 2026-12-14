@@ -251,3 +251,24 @@ label.grp{display:block}
 .rtoggle[aria-pressed=true] .on{display:inline-block}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .note{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .8rem;border:2px solid var(--accent2);padding:.6rem .8rem;margin:1rem 0}
+
+/* front door: home statement, search, coverage; About and grades pages */
+.front{margin:0 0 1.5rem}
+.front .lede{font-size:1.15rem;line-height:1.35;margin:.5rem 0 .8rem;max-width:40rem}
+.front-search{display:grid;grid-template-columns:1fr auto;gap:.2rem .5rem;align-items:end;max-width:34rem}
+.front-search label{grid-column:1/-1;font:700 .9rem "Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.front-search input{min-height:44px;box-sizing:border-box;min-width:0;font-size:1rem;padding:0 .6rem}
+.front-search input:focus-visible{outline-offset:2px}
+.coverage{display:flex;flex-wrap:wrap;gap:.5rem 1.4rem;margin:.9rem 0 0;padding:0}
+.coverage div{display:flex;flex-direction:column-reverse}
+.coverage dt{font-size:.8rem;color:var(--mute)}
+.coverage dd{margin:0;font:800 1.6rem/1 "Barlow Condensed",sans-serif;color:var(--win);font-variant-numeric:tabular-nums}
+.front-links{display:flex;flex-wrap:wrap;gap:0 1.2rem;margin:.2rem 0 0}
+.front-links a{display:inline-block;padding:.8rem 0;min-height:44px;box-sizing:border-box;color:var(--win);font-weight:600}
+.prose{max-width:42rem}
+.prose p,.prose li{line-height:1.5}
+.prose h2{margin:1.6rem 0 .4rem}
+.prose a{color:var(--win);font-weight:600}
+.gradelist{list-style:none;margin:0;padding:0}
+.gradelist li{display:flex;gap:.8rem;align-items:baseline;padding:.7rem 0;border-top:2px solid var(--line)}
+.gradelist .grade{flex:none}

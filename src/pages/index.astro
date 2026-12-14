@@ -1,15 +1,30 @@
 ---
 import Base from '../layouts/Base.astro';
-import { events, href, REPO_URL } from '../lib/catalog.js';
+import { events, allMatches, allPlayers, href, REPO_URL } from '../lib/catalog.js';
+import { coverage } from '../lib/coverage.js';
 import { leagueMenu, featuredCards, timeline, latestAdditions, capYear, yearHref, yearCounts } from '../lib/home.js';
 
+const cov = coverage({ events, matches: allMatches, players: allPlayers });
+const stats = [['Events', cov.events], ['Matches', cov.matches], ['Games', cov.games], ['Players', cov.players], ['Games with a good copy', cov.goodShare === null ? 'None yet' : `${cov.goodShare}%`]];
 const leagues = leagueMenu();
 const cards = featuredCards();
 const years = timeline().map(capYear);
 const latest = latestAdditions();
 ---
 <Base title="Home" nav="home">
-  <h1>The Brood War broadcast archive</h1>
+  <section class="front" aria-labelledby="front-h">
+    <h1 id="front-h">The Brood War broadcast archive</h1>
+    <p class="lede">A Brood War broadcast archive that keeps its own copies of matches, each graded by quality.</p>
+    <form class="front-search" action={href('find/')} method="get" role="search">
+      <label for="front-q">Search the archive</label>
+      <input id="front-q" name="q" type="search" autocomplete="off" placeholder="Player, event, map or title" />
+      <button type="submit" class="btn">Search</button>
+    </form>
+    <dl class="coverage" aria-label="Coverage">
+      {stats.map(([label, n]) => <div><dt>{label}</dt><dd>{n}</dd></div>)}
+    </dl>
+    <p class="front-links"><a href={href('about/')}>About the archive</a><a href={href('how-grades-work/')}>How grades work</a></p>
+  </section>
   {events.length === 0 ? (
     <p class="state">No events in the catalog yet.</p>
   ) : (

@@ -21,7 +21,7 @@ There is no form for a series (a recurring league such as OSL). [Open a plain is
 
 ## Add an item
 
-An item is anything that is not a match: an article, an interview, a photo set, a replay pack, a showmatch video, a document. We link to it, never host it. Use the item form above.
+An item is anything that is not a match: an article, an interview, a photo set, a replay pack, a showmatch video, a document. The item page links to the original. The archive's policy is to keep its own copy as well (not live yet; for now, contributors submit links and maintainers ingest files). Use the item form above.
 
 You give: an id (lowercase letters, digits, dashes), a kind (one lowercase word such as `interview`; a new kind is just a new word), a title, the link, and who or what it is about (a player, event, match or map that already exists). Every item needs a source. Fields: [docs/catalog-format.md](docs/catalog-format.md#item-anything-that-is-not-a-match).
 

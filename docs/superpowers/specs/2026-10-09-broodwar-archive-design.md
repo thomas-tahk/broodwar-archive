@@ -24,9 +24,9 @@ North star: **restoration / preservation — the bits are the point.** The catal
 | In | Out (for now) |
 |---|---|
 | Televised / official broadcast matches (OSL, MSL, Proleague, later ASL/KSL, etc.) | Ladder, smurf, and small-stakes games as cataloged games |
-| Restoration of the best available copy of each match | Re-rendering matches from replays |
+| Restoration of the best available copy of each match; the archive keeps its own copy of every file (see §1, 2026-12-12) | Re-rendering matches from replays |
 | Player identity including ladder/smurf IDs, stored as **claims** | Editorial history and "current events" content (future surface, designed for, not built) |
-| `.rep` replay files attached to a cataloged game when found (nice to have) | Self-hosted video streaming |
+| `.rep` replay files attached to a cataloged game when found (nice to have) | Chat, comments and forums |
 
 ## 3. Principles
 
@@ -73,8 +73,8 @@ Quality grade (initial, refine during slice one): `A` near-source / `B` clean re
 | Tier | Holds | Where |
 |---|---|---|
 | 0 Scratch | Intermediates during a run | Local or external disk, deleted after |
-| 1 Preservation master | Original file + lossless intermediate | Cloud cold storage (Backblaze B2 or Cloudflare R2) first; a physical drive as the second copy once volume justifies it (3-2-1) |
-| 2 Access copies | Watchable restored files | archive.org items (public, free, permanent) + torrents |
+| 1 Preservation master | Original file + lossless intermediate | Cloud cold storage (Backblaze B2 or Cloudflare R2) first; a physical drive as the second copy once volume justifies it (3-2-1). Every file is stored privately, with backups |
+| 2 Access copies | Watchable files, served from our own storage when no official copy is live, and automatically when a linked official copy disappears (per-file `rights`/`public` flags; M4, not live yet) | Our storage, independent of the site host. archive.org only for audio, lost or public-domain material; torrents optional |
 | 3 Catalog | All metadata | Public git repo |
 
 Constraint: the dev machine (Apple M3, 16 GB RAM) has ~59 GB free. Slice one must keep scratch small and push masters to tier 1 promptly.
@@ -128,7 +128,7 @@ Sketch:
 
 | Risk | Mitigation |
 |---|---|
-| Rights-holder takedown | No self-hosted video; mirrors on archive.org + torrents; catalog is independent of any mirror |
+| Rights-holder takedown | Files are private by default and public per file via `rights`/`public` flags, so a takedown is a data change; the catalog is independent of any one host; backups kept |
 | Source quality ceiling — inputs are re-encodes, not masters | Grade honestly; prioritize finding closer-to-source copies through scene contacts |
 | Identity errors (aliases, smurfs) | Claims with confidence + source; never assert silently |
 | Storage cost grows with completeness | Tiered storage; masters cold; measure per-match size in slice one before scaling |

@@ -48,9 +48,40 @@ test('fixture catalog renders everything it knows', async (t) => {
       has(html, `href="${BASE}help-wanted/"`);
       for (const k of ["events", "players", "maps", "help-wanted"]) has(html, `href="${BASE}${k}/"`);
       has(html, 'Help fill the gaps');
+      has(html, `href="${BASE}about/"`);
+      has(html, `href="${BASE}how-grades-work/"`);
+      assert.ok(!html.includes('No video is hosted'), 'old link-only footer text is gone');
       has(html, 'href="https://github.com/thomas-tahk/broodwar-archive"');
       has(html, 'Source on GitHub');
     }
+  });
+
+  await t.test('home coverage numbers equal the catalog counts; search form targets Find with ?q=', () => {
+    const games = cat.matches.flatMap((m) => m.games ?? []);
+    const good = games.filter((g) => bestGrade(g) && bestGrade(g) !== 'D' && bestGrade(g) !== 'X').length;
+    const html = read('');
+    for (const [label, n] of [['Events', cat.events.length], ['Matches', cat.matches.length], ['Games', games.length], ['Players', cat.players.length], ['Games with a good copy', `${Math.round((good / games.length) * 100)}%`]]) {
+      has(html, `<dt>${label}</dt><dd>${n}</dd>`);
+    }
+    assert.match(html, new RegExp(`<form[^>]*action="${BASE}find/"[^>]*method="get"`));
+    has(html, 'name="q"');
+  });
+
+  await t.test('about and grades pages exist with title, description and canonical', () => {
+    for (const [p, title] of [['about', 'About'], ['how-grades-work', 'How grades work']]) {
+      const html = read(p);
+      has(html, `<title>${title} · Brood War Archive</title>`);
+      assert.match(html, /<meta name="description" content="[^"]{20,}"/);
+      has(html, `<link rel="canonical" href="https://thomas-tahk.github.io${BASE}${p}/"`);
+    }
+  });
+
+  await t.test('grades page lists every grade the code defines, with counts from the catalog', () => {
+    const html = read('how-grades-work');
+    for (const w of ['Original', 'Re-encode', 'Degraded', 'Damaged', 'Footage lost']) has(html, w);
+    const games = cat.matches.flatMap((m) => m.games ?? []);
+    const ungraded = games.filter((g) => !bestGrade(g)).length;
+    has(html, `${ungraded} ${ungraded === 1 ? 'game' : 'games'} now`);
   });
 
   await t.test('home is a front door: league menu, featured, timeline, latest', () => {
