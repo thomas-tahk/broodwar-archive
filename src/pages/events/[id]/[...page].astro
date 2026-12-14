@@ -20,15 +20,17 @@ const { event, matches, page } = Astro.props;
 const first = page.currentPage === 1;
 const final = first ? matches.find((m) => m.stage === 'Final') ?? null : null;
 const base = href(`events/${event.id}/`);
+// Only the facts we have: an unrecorded one is left out, never printed as "Unknown".
+const facts = [event.year, event.broadcaster && `Broadcaster: ${event.broadcaster}`, event.sponsor && `Sponsor: ${event.sponsor}`, event.organizer && `Organizer: ${event.organizer}`].filter(Boolean);
 ---
 <Base title={first ? event.name : `${event.name} · page ${page.currentPage}`} nav="events">
   <p class="crumbs"><a href={href('')}>&larr; Home</a></p>
-  <p class="kicker">Event // {event.league ?? 'League unknown'}</p>
+  <p class="kicker">Event{event.league && ` // ${event.league}`}</p>
   <h1>{event.name}</h1>
   <p class="meta">
-    {event.year ?? 'Unknown'} · Broadcaster: {event.broadcaster ?? 'Unknown'} · Sponsor: {event.sponsor ?? 'Unknown'} · Organizer: {event.organizer ?? 'Unknown'}
-    {series.get(event.series) && <> · Series: <a href={href(`series/${event.series}/`)}>{series.get(event.series).name}</a></>}
-    {event.expected_games != null && <> · Expected games: {event.expected_games}</>}
+    {facts.join(' · ')}
+    {series.get(event.series) && <>{facts.length > 0 && ' · '}Series: <a href={href(`series/${event.series}/`)}>{series.get(event.series).name}</a></>}
+    {event.expected_games != null && <>{(facts.length > 0 || series.get(event.series)) && ' · '}Expected games: {event.expected_games}</>}
   </p>
   {first && <MissingPanel record={event} matches={matches} />}
   {page.lastPage > 1 && <p class="meta" data-range>Showing {showingText('match', 'matches', page.currentPage, PAGE_SIZE.matches, page.total)}, in round order</p>}

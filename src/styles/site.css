@@ -280,3 +280,39 @@ label.grp{display:block}
 .gradelist li{display:grid;grid-template-columns:9.5rem 1fr;gap:.8rem;align-items:baseline;padding:.7rem 0;border-top:2px solid var(--line)}
 .gradelist .grade{justify-self:start}
 .gradelist .count{display:block}
+
+/* a11y + layout pass (issue #33). Appended block: overrides earlier rules on purpose. */
+:root{--ctl:#8aa2ff}
+/* skip link: first focusable element, visible on focus */
+.skip{position:absolute;left:.5rem;top:-5rem;z-index:10;display:inline-flex;align-items:center;min-height:44px;padding:0 1rem;background:var(--win);color:#000;font-weight:700;text-decoration:none}
+.skip:focus{top:.5rem}
+main:focus{outline:none}
+/* player and team IDs keep their casing (BoxeR, not BOXER) */
+.sb,.hero .pl,.cards strong,.pn{text-transform:none}
+/* players index: name left, details right, same x on every row */
+.row.prow .sb>span,.row.prow .sb>span:last-child{justify-content:flex-start;text-align:left}
+.row.prow .sb{display:block}
+@media(min-width:760px){.row.prow{grid-template-columns:1fr auto}}
+/* gap grid: the "Add a copy" link takes its own space under the cell, never over the next row or the legend */
+.gapgrid>li{display:flex;flex-direction:column}
+.gapgrid .gcell{height:auto;flex:1}
+.gapgrid .gap-help{display:flex;align-items:center;margin:0;padding:0 .6rem}
+.gaplegend{margin-bottom:1.2rem}
+.qlegend{margin-top:1.2rem}
+@media(max-width:600px){
+  .gapgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem}
+  .gapgrid .gcell{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.1rem .4rem;padding:.3rem .45rem;font-size:.78rem}
+  .gapgrid .gcell .who{flex-basis:100%}
+  .gapgrid .gcell .mono{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .gapgrid .gcell .grade{font-size:.72rem;padding:0 .3rem}
+  .gapgrid .gap-help{padding:0 .45rem;font-size:.85rem}
+}
+/* one open-on-site action per external game; the copy-details link is the no-JS fallback */
+.openlink[hidden]{display:none}
+.js .nojs-link{display:none}
+/* controls: borders >= 3:1 against the page, placeholder and input text >= 4.5:1 */
+.fsel,.chips button,.cp button,.tabs button{border-color:var(--ctl)}
+.fsel,.qbox{background:#050d2e;color:var(--fg)}
+input::placeholder,textarea::placeholder{color:var(--mute);opacity:1}
+input:focus-visible{outline:3px solid var(--win);outline-offset:2px}
+.front-search{row-gap:.5rem}

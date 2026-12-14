@@ -1,0 +1,212 @@
+// Layout + accessibility pass (issue #33), real catalog, at 375 and 1440 px. SITE_URL, OUT optional.
+//   players index has no stagger | "Add a copy" clears the legend | gap grid height bound at 375
+//   player IDs keep their casing | no printed "Unknown" | Hangul carries lang=ko | skip link
+//   contrast of input text, placeholder and control borders computed from styles.
+// The external-action and YouTube-label checks need the player fixture: see a11y-player.cjs.
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const base = (process.env.SITE_URL || 'http://localhost:4321/broodwar-archive/').replace(/\/?$/, '/');
+const out = process.env.OUT || path.join(os.tmpdir(), 'bw-a11y');
+const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
+const VIEWS = [{ width: 375, height: 812 }, { width: 1440, height: 900 }];
+
+// Gap grid at 375: the biggest real event (58 games) was ~3500 px (one tall cell per game); two compact columns give ~1720 px
+// (~30 px per game). 1900 px leaves room for a few more games per page but still fails the old layout.
+const GAP_MAX_375 = 1900;
+// "Unknown" printed as a field value ("Map: Unknown", "Hangul unknown", a bare "Unknown"). Catalog prose that explains a judgement is not matched.
+const UNKNOWN_AS_DATA = /(^|[:\u00b7|(]\s*)unknown\b.{0,20}|\b(date|map|format|result|stage|race|year|version|hangul|league|details) unknown\b/im;
+const UI_CONTRAST = 3;
+const TEXT_CONTRAST = 4.5;
+
+const rgb = (css) => (css.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+const lum = ([r, g, b]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const over = (fg, bg) => { const a = fg[3] ?? 1; return [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a)); };
+const hrefs = (page, sel) => page.$$eval(sel, (as) => [...new Set(as.map((a) => a.href))]);
+const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+async function crawl(page) {
+  await page.goto(`${base}events/`);
+  const events = (await hrefs(page, 'a[href*="/events/"]')).filter((u) => u !== `${base}events/` && !/\/events\/\d+\/$/.test(u));
+  const matches = [];
+  for (const e of events) { await page.goto(e); matches.push(...(await hrefs(page, 'a[href*="/matches/"]'))); }
+  await page.goto(`${base}players/`);
+  const players = await hrefs(page, '.rows a[href*="/players/"]');
+  await page.goto(`${base}maps/`);
+  const maps = await hrefs(page, '.rows a[href*="/maps/"]');
+  return { events, matches: [...new Set(matches.map((u) => u.split('#')[0]))], players, maps };
+}
+
+async function noStagger(page, w) {
+  await page.goto(`${base}players/`);
+  const boxes = await page.$$eval('.row.prow', (rows) => rows.map((r) => {
+    const b = r.getBoundingClientRect(); const chip = r.querySelector('.rc').getBoundingClientRect();
+    return { x: Math.round(b.x), w: Math.round(b.width), h: Math.round(b.height), chipX: Math.round(chip.x) };
+  }));
+  const uniq = (k) => new Set(boxes.map((b) => b[k]));
+  console.log(w, 'players rows', boxes.length, 'x', [...uniq('x')], 'chipX', [...uniq('chipX')], 'h', [...uniq('h')]);
+  if (boxes.length < 5) fail(`${w}: players index has ${boxes.length} rows`);
+  if (uniq('x').size !== 1 || uniq('w').size !== 1) fail(`${w}: players rows differ in x/width`);
+  if (uniq('chipX').size !== 1) fail(`${w}: race chips are staggered: ${[...uniq('chipX')]}`);
+  if (Math.max(...uniq('h')) - Math.min(...uniq('h')) > 2) fail(`${w}: players row heights differ: ${[...uniq('h')]}`);
+  await page.screenshot({ path: `${out}/players-${w}.png` });
+}
+
+async function gapVsLegend(page, w, events) {
+  let cells = 0; let worst = 0;
+  for (const e of events) {
+    await page.goto(e);
+    const help = await page.$$('.gapgrid .gap-help');
+    const grid = await page.$('.gapgrid');
+    if (!grid) continue;
+    const gb = await grid.boundingBox();
+    worst = Math.max(worst, gb.height);
+    const others = [...(await page.$$('.gaplegend')), ...(await page.$$('.qlegend')), ...(await page.$$('.gapgrid .gcell'))];
+    for (const h of help) {
+      cells++;
+      const hb = await h.boundingBox();
+      for (const o of others) { const ob = await o.boundingBox(); if (ob && intersects(hb, ob)) fail(`${w}: "Add a copy" overlaps ${await o.evaluate((n) => n.className)} on ${e}`); }
+    }
+  }
+  console.log(w, '"Add a copy" links checked', cells, 'tallest gap grid', Math.round(worst));
+  if (cells === 0) fail(`${w}: no "Add a copy" link found to check`);
+  if (w === 375 && worst > GAP_MAX_375) fail(`375: gap grid ${Math.round(worst)} px tall > ${GAP_MAX_375}`);
+}
+
+async function shootGap(page, w, events) {
+  await page.goto(events.find((e) => /2001-coca-cola-osl/.test(e)) ?? events[0]);
+  await page.locator('section.gapview').screenshot({ path: `${out}/gap-grid-${w}.png` });
+}
+
+async function casing(page, w, urls) {
+  const { players, matches } = urls;
+  // The match page is checked on the hero and the rows: copy titles are uploaders' own text (they may say BOXER).
+  const checks = [[`${base}players/`, /BoxeR/, 'main'], [players.find((u) => /\/boxer\/$/.test(u)), /^BoxeR$/m, 'main'], [matches.find((u) => /sky-osl\/final/.test(u)) ?? matches[0], /BoxeR/, '.hero'], [base, /BoxeR vs /, 'main']];
+  for (const [url, re, scope] of checks) {
+    await page.goto(url);
+    const text = await page.locator(scope).innerText();
+    console.log(w, 'casing', url.replace(base, ''), re.test(text) && !/BOXER/.test(text) ? 'ok' : 'BAD');
+    if (!re.test(text)) fail(`${w}: ${url} rendered text lacks ${re} (innerText applies text-transform)`);
+    if (/BOXER/.test(text)) fail(`${w}: ${url} renders BOXER`);
+  }
+  await page.goto(base);
+  await page.locator('.cards').first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${out}/casing-home-${w}.png` });
+  await page.goto(players.find((u) => /\/boxer\/$/.test(u)));
+  await page.screenshot({ path: `${out}/casing-player-${w}.png` });
+}
+
+async function noUnknownAndKorean(page, w, urls) {
+  const pages = [base, `${base}events/`, `${base}players/`, `${base}maps/`, `${base}help-wanted/`, ...urls.events, ...urls.players, ...urls.maps, ...urls.matches];
+  let hangulNodes = 0;
+  for (const url of pages) {
+    await page.goto(url);
+    const text = await page.locator('main').innerText();
+    const hit = text.match(UNKNOWN_AS_DATA);
+    if (hit) fail(`${w}: ${url} prints "${hit[0].replace(/\s+/g, ' ')}"`);
+    const bad = await page.evaluate(() => {
+      const re = /[ᄀ-ᇿ㄰-㆏가-힯]/;
+      const found = []; let n = 0;
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (!re.test(t.nodeValue)) continue;
+        n++;
+        if (!(t.parentElement.closest('[lang]')?.lang || '').startsWith('ko')) found.push(t.nodeValue.trim());
+      }
+      return { n, found };
+    });
+    hangulNodes += bad.n;
+    if (bad.found.length) fail(`${w}: ${url} Hangul without lang=ko: ${bad.found.join(', ')}`);
+  }
+  console.log(w, 'pages scanned', pages.length, 'Hangul text nodes', hangulNodes);
+  if (hangulNodes === 0) fail(`${w}: found no Hangul to check`);
+}
+
+async function skipLink(page, w, urls) {
+  for (const url of [base, `${base}players/`, urls.matches[0]]) {
+    await page.goto(url);
+    await page.keyboard.press('Tab');
+    const first = await page.evaluate(() => ({ cls: document.activeElement.className, text: document.activeElement.textContent.trim(), top: document.activeElement.getBoundingClientRect().top }));
+    if (first.cls !== 'skip' || !/skip to main/i.test(first.text)) fail(`${w}: first Tab on ${url} reached "${first.text}" not the skip link`);
+    if (first.top < 0) fail(`${w}: skip link is not visible when focused (top ${first.top})`);
+    if (url === base) await page.screenshot({ path: `${out}/skip-link-focused-${w}.png`, clip: { x: 0, y: 0, width: w, height: 120 } });
+    await page.keyboard.press('Enter');
+    const landed = await page.evaluate(() => ({ tag: document.activeElement.tagName, id: document.activeElement.id, hash: location.hash }));
+    if (landed.tag !== 'MAIN' || landed.hash !== '#main') fail(`${w}: skip link on ${url} landed on ${landed.tag}#${landed.id} (${landed.hash})`);
+  }
+  console.log(w, 'skip link ok');
+}
+
+// Colour of the first opaque background up the tree; the page background when none.
+const bgOf = (el) => { for (let n = el; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (!/rgba?\([^)]*,\s*0\)$/.test(c) && c !== 'transparent') return c; } return getComputedStyle(document.body).backgroundColor; };
+
+async function measureControl(page, selector) {
+  return page.locator(selector).first().evaluate((el, bgSrc) => {
+    const bgOf2 = new Function('el', `return (${bgSrc})(el)`);
+    const cs = getComputedStyle(el);
+    const ph = getComputedStyle(el, '::placeholder');
+    return { color: cs.color, bg: bgOf2(el), page: getComputedStyle(document.body).backgroundColor, border: cs.borderTopColor, borderW: cs.borderTopWidth, placeholder: el.placeholder ? ph.color : null, phOpacity: el.placeholder ? ph.opacity : null };
+  }, bgOf.toString());
+}
+
+async function contrast(page, w) {
+  const targets = [[base, '#front-q', 'home search box'], [`${base}events/`, '.filters select', 'events filter select'], [`${base}find/`, '#q', 'find search box']];
+  for (const [url, sel, label] of targets) {
+    await page.goto(url);
+    await page.waitForSelector(sel);
+    const m = await measureControl(page, sel);
+    const bg = rgb(m.bg); const pg = rgb(m.page);
+    const text = ratio(over(rgb(m.color), bg), bg);
+    const border = ratio(over(rgb(m.border), pg), pg);
+    const ph = m.placeholder ? ratio(over(rgb(m.placeholder), bg), bg) : null;
+    console.log(w, label, 'text', text.toFixed(2), 'border', border.toFixed(2), 'placeholder', ph?.toFixed(2) ?? 'n/a');
+    if (text < TEXT_CONTRAST) fail(`${w}: ${label} text ${text.toFixed(2)} < ${TEXT_CONTRAST}`);
+    if (border < UI_CONTRAST) fail(`${w}: ${label} border ${border.toFixed(2)} < ${UI_CONTRAST}`);
+    if (ph !== null && ph < TEXT_CONTRAST) fail(`${w}: ${label} placeholder ${ph.toFixed(2)} < ${TEXT_CONTRAST}`);
+  }
+  await page.goto(`${base}find/`);
+  await page.waitForSelector('#ui:not([hidden]) .chips button');
+  const chip = await measureControl(page, '.chips button[aria-pressed="false"]');
+  const border = ratio(over(rgb(chip.border), rgb(chip.page)), rgb(chip.page));
+  console.log(w, 'find filter chip border', border.toFixed(2));
+  if (border < UI_CONTRAST) fail(`${w}: filter chip border ${border.toFixed(2)} < ${UI_CONTRAST}`);
+  await page.screenshot({ path: `${out}/filters-find-${w}.png` });
+  await page.goto(`${base}events/`);
+  await page.screenshot({ path: `${out}/filters-events-${w}.png` });
+  await page.goto(base);
+  await page.focus('#front-q');
+  await page.screenshot({ path: `${out}/input-focused-${w}.png`, clip: { x: 0, y: 200, width: w, height: 260 } });
+}
+
+async function drive(browser, viewport, urls) {
+  const w = viewport.width;
+  const page = await browser.newPage({ viewport });
+  const errors = [];
+  page.on('console', (m) => m.type() === 'error' && !/compute-pressure|net::ERR/.test(m.text()) && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route(/youtube-nocookie\.com|archive\.org/, (r) => r.abort());
+  await noStagger(page, w);
+  await gapVsLegend(page, w, urls.events);
+  await shootGap(page, w, urls.events);
+  await casing(page, w, urls);
+  await noUnknownAndKorean(page, w, urls);
+  await skipLink(page, w, urls);
+  await contrast(page, w);
+  if (errors.length) fail(`${w}: console errors ${errors.join(' | ')}`);
+  await page.close();
+}
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch();
+  const probe = await browser.newPage();
+  const urls = await crawl(probe);
+  await probe.close();
+  console.log('crawled', urls.events.length, 'events', urls.matches.length, 'matches', urls.players.length, 'players', urls.maps.length, 'maps');
+  for (const v of VIEWS) await drive(browser, v, urls);
+  await browser.close();
+  console.log(process.exitCode ? 'a11y FAILED' : 'a11y ok', out);
+})();

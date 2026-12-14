@@ -5,9 +5,9 @@ import Base from '../../layouts/Base.astro';
 import QualityLegend from '../../components/QualityLegend.astro';
 import { href } from '../../lib/catalog.js';
 ---
-<Base title="Find" nav="find">
+<Base title="Find a game" nav="find">
   <p class="kicker">Brood War broadcast archive</p>
-  <h1>Find</h1>
+  <h1>Find a game</h1>
   <noscript><p class="state">Search needs JavaScript. Browse by season from the home page instead.</p></noscript>
 
   <div id="find" class="js-only" data-manifest={href('find/manifest.json')} data-shards={href('find/shards/')} data-base={href('')}>

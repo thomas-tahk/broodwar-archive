@@ -53,14 +53,14 @@ const latest = latestAdditions();
         <ol class="years">
           {years.map((y) => (
             <li>
-              <h3>{y.year ?? 'Year unknown'}</h3>
+              <h3>{y.year ?? 'Undated'}</h3>
               {y.bands.map((b) => <a class="band" href={b.href}>{b.label}</a>)}
               {y.chips.length > 0 && (
                 <ul class="chips">
                   {y.chips.map((c) => <li><a href={c.href}>{c.label}<span class="mute"> · {c.kind}</span></a></li>)}
                 </ul>
               )}
-              {y.hidden > 0 && <a class="more" href={yearHref(y.year)}>See all {yearCounts(y)} from {y.year ?? 'an unknown year'} &rarr;</a>}
+              {y.hidden > 0 && <a class="more" href={yearHref(y.year)}>See all {yearCounts(y)} {y.year ? `from ${y.year}` : 'undated'} &rarr;</a>}
             </li>
           ))}
         </ol>

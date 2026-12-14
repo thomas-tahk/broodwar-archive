@@ -1,0 +1,6 @@
+---
+// Text from the catalog that may contain Hangul (video titles): each Hangul run gets lang="ko" so screen readers and fonts pick Korean.
+const { text } = Astro.props;
+const parts = String(text ?? '').split(/([ᄀ-ᇿ㄰-㆏가-힯][ᄀ-ᇿ㄰-㆏가-힯\s]*)/);
+---
+{parts.map((p, i) => (i % 2 ? <span lang="ko">{p}</span> : p))}

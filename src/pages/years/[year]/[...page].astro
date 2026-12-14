@@ -14,7 +14,7 @@ export function getStaticPaths({ paginate }) {
   });
 }
 const { year, counts, page } = Astro.props;
-const label = year ?? 'Year unknown';
+const label = year ?? 'Undated';
 const bands = page.data.filter((e) => e.band);
 const chips = page.data.filter((e) => !e.band);
 ---

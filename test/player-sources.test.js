@@ -21,3 +21,11 @@ test('stateOf: playable, external, none, lost', () => {
   assert.equal(stateOf({ lost: false }, []), 'none');
   assert.equal(stateOf({ lost: true }, []), 'lost');
 });
+
+test('every YouTube host is labelled YouTube, not its host name', () => {
+  for (const url of ['https://www.youtube.com/watch?v=AAAAAAAAAAA', 'https://m.youtube.com/watch?v=AAAAAAAAAAA', 'https://music.youtube.com/watch?v=AAAAAAAAAAA', 'https://youtu.be/AAAAAAAAAAA']) {
+    const s = sourceOf(copy(url));
+    assert.deepEqual([s.site, s.label], ['YouTube', 'Plays from YouTube'], url);
+  }
+  assert.equal(sourceOf(copy('https://notyoutube.com/v')).site, 'notyoutube.com');
+});

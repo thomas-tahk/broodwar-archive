@@ -42,6 +42,7 @@ const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;600;700&family=Noto+Sans+KR:wght@400;700&display=swap" />
   </head>
   <body>
+    <a class="skip" href="#main">Skip to main content</a>
     <header class="bar">
       <a class="brand" href={href('')}>Brood War <span>Archive</span></a>
       <nav class="nav" aria-label="Main">
@@ -60,12 +61,12 @@ const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/
         });
       })();
     </script>
-    <main><slot /></main>
+    <main id="main" tabindex="-1"><slot /></main>
     <footer class="foot">
       <p class="foot-links">
         <a href={href('about/')}>About</a>
         <a href={href('how-grades-work/')}>How grades work</a>
-        <a href={href('help-wanted/')}>Help fill the gaps</a>
+        <a href={href('help-wanted/')}>Help wanted</a>
         <a href={REPO_URL} rel="noopener noreferrer">Source on GitHub</a>
       </p>
     </footer>

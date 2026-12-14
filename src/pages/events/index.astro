@@ -10,9 +10,9 @@ const used = new Set(events.map((e) => e.series).filter(Boolean));
 const seriesOptions = [...series.values()].filter((s) => used.has(s.id)).sort((a, b) => a.name.localeCompare(b.name));
 const count = (n) => `${n} ${n === 1 ? 'match' : 'matches'} recorded`;
 ---
-<Base title="All events" nav="events">
+<Base title="Events" nav="events">
   <p class="kicker">Archive</p>
-  <h1>All events</h1>
+  <h1>Events</h1>
   <p class="meta">Every event in the archive, including ones with no matches recorded yet.</p>
 
   {events.length > 0 && <>

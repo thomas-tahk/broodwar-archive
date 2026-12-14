@@ -21,7 +21,7 @@ const name = map.name ?? map.id;
   <p class="crumbs"><a href={href('maps/')}>&larr; All maps</a></p>
   <p class="kicker">Map</p>
   <h1>{name}</h1>
-  <p class="meta">Version: {map.version ?? 'Unknown'}</p>
+  {map.version && <p class="meta">Version: {map.version}</p>}
   <h2>Games ({page.total})</h2>
   {page.total === 0
     ? <p class="state">No games recorded on this map yet.</p>

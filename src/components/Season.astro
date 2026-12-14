@@ -2,7 +2,7 @@
 // Season view of one event: Final hero, round tabs, grouped match rows. Tabs need JS; without it every round is listed.
 import MatchHero from './MatchHero.astro';
 import MatchRow from './MatchRow.astro';
-import { stageTabs, stageOf, ymd, href } from '../lib/catalog.js';
+import { stageTabs, stageOf, ymd, href, dotted } from '../lib/catalog.js';
 
 // `final` (match or null) overrides the hero pick: a paged event shows the Final on page 1 only, wherever it falls in the list.
 const { event, matches, id = 'season', final = undefined } = Astro.props;
@@ -14,7 +14,7 @@ const start = Math.max(0, tabs.findIndex((t) => t.key === 'Round of 8'));
   {finalMatch && <div class="res"><MatchHero match={finalMatch} watch /></div>}
   {finalMatch && (
     <section class="hero nores" aria-label="Match">
-      <span class="lt"><span>{stageOf(finalMatch)} · {ymd(finalMatch.date)}</span></span>
+      <span class="lt"><span>{dotted(stageOf(finalMatch), ymd(finalMatch.date))}</span></span>
       <a class="btn" href={href(`matches/${finalMatch.event}/${finalMatch.id}/`)}>Watch the final</a>
     </section>
   )}
