@@ -71,7 +71,7 @@ async function drive(browser, w, h) {
   await shot('state-none');
   await open(page, 5);
   await expectText(page, `${w} game 5 lost`, `${game(5)} .ply`, /Footage lost.*No known recording of game 5 survives\./);
-  await expectText(page, `${w} up next (last game)`, `${game(5)} .upnext`, /That was the last game of this match/);
+  await expectText(page, `${w} up next (last game)`, `${game(5)} .upnext`, /That was the last game of this match.*Last match in Fixture Player States 2003\..*Back to Fixture Player States 2003/);
   await shot('state-lost');
 
   // Results are shown by default, in identifiable elements (#29 will hide these).

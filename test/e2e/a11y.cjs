@@ -27,7 +27,7 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 const over = (fg, bg) => { const a = fg[3] ?? 1; return [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a)); };
 const hrefs = (page, sel) => page.$$eval(sel, (as) => [...new Set(as.map((a) => a.href))]);
 // Find's facets sit behind a native disclosure on phones; checks that need them on screen open it (findFilters drives the real click).
-const openFilters = (page) => page.evaluate(() => { document.getElementById('filters').open = true; });
+const openFilters = (page) => page.evaluate(() => { const d = document.getElementById('filters'); if (d) d.open = true; });
 const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 async function crawl(page) {
@@ -131,23 +131,36 @@ const danglingDots = (page) => page.$$eval('main a, main li, main p, main small,
 
 // Issue #38. Source notes use plain words, "Language: en" is spelt out, Sources bullets stay with the first line of a wrapped
 // URL, and "Up next" never sits beside "Last match in" when another game follows. `polishSeen` proves each case was met.
-const polishSeen = { fieldLabel: 0, language: 0, upnextGame: 0 };
-async function polishProblems(page, w) {
+const newPolishSeen = () => ({ fieldLabel: 0, language: 0, upnextGame: 0, upnextMatch: 0, wrapped: 0 });
+async function polishProblems(page, seen) {
   const out = [];
   const lis = await page.$$eval('.sources li', (items) => items.map((li) => {
     const a = li.querySelector('a');
-    return { text: li.textContent.trim().slice(0, 40), display: a && getComputedStyle(a).display, field: li.firstElementChild?.tagName === 'SPAN' && /^[^:]+:/.test(li.textContent) };
+    const rects = a ? [...a.getClientRects()] : [];
+    const lineH = parseFloat(getComputedStyle(li).lineHeight);
+    const box = a ? a.getBoundingClientRect() : null;
+    return {
+      text: li.textContent.trim().slice(0, 40), field: li.firstChild?.nodeType === 3 && /^[^:]+:/.test(li.textContent),
+      wrapped: !!box && box.height > lineH * 1.6,
+      // the link's first line box must be a single line, level with the top of the li (where the bullet is drawn)
+      firstLineH: rects[0]?.height, firstGap: rects[0] ? rects[0].top - li.getBoundingClientRect().top : 0, lineH,
+    };
   }));
   for (const li of lis) {
-    if (li.field) { polishSeen.fieldLabel++; if (/^[a-z_]+:/.test(li.text)) out.push(`Sources shows the raw key in "${li.text}"`); }
-    // an inline-block link puts the bullet beside the LAST line of a wrapped URL
-    if (li.display === 'inline-block') out.push(`Sources link is inline-block, so a wrapped URL puts the bullet beside its last line ("${li.text}")`);
+    if (li.field) { seen.fieldLabel++; if (/^[a-z_]+:/.test(li.text)) out.push(`Sources shows the raw key in "${li.text}"`); }
+    if (li.wrapped) seen.wrapped++;
+    if (li.firstLineH > li.lineH * 1.6 || li.firstGap > li.lineH) out.push(`Sources bullet is not level with the first line of "${li.text}" (first line box ${Math.round(li.firstLineH)} px tall, ${Math.round(li.firstGap)} px below the li top)`);
   }
   const meta = await page.$$eval('main .meta', (ps) => ps.map((p) => p.textContent).filter((t) => /Language:/.test(t)));
-  for (const t of meta) { polishSeen.language++; if (/Language:\s*[a-z]{2}\b/.test(t)) out.push(`shows the language code in "${t.trim()}"`); }
+  for (const t of meta) { seen.language++; if (/Language:\s*[a-z]{2}\b/.test(t)) out.push(`shows the language code in "${t.trim()}"`); }
   for (const t of await page.$$eval('nav.upnext', (ns) => ns.filter((n) => n.querySelector('.un-game')).map((n) => n.textContent))) {
-    polishSeen.upnextGame++;
+    seen.upnextGame++;
     if (/Last match in/.test(t)) out.push(`Up next offers another game but also says "Last match in": ${t.replace(/\s+/g, ' ').trim()}`);
+  }
+  for (const m of await page.$$eval('nav.upnext a.un-match', (as) => as.filter((a) => /Next match/.test(a.textContent)).map((a) => ({ text: a.innerText, kids: a.children.length, lefts: [...(a.firstElementChild?.getClientRects() ?? [])].map((r) => r.left) })))) {
+    seen.upnextMatch++;
+    if (!/^Next match: \S/.test(m.text.replace(/\s+/g, ' '))) out.push(`"Next match" link lost the space after its label: "${m.text.replace(/\s+/g, ' ')}"`);
+    if (m.kids !== 1 || Math.max(...m.lefts) - Math.min(...m.lefts) > 2) out.push(`"Next match" link is split into columns: "${m.text.replace(/\s+/g, ' ')}"`);
   }
   return out;
 }
@@ -155,6 +168,7 @@ async function polishProblems(page, w) {
 async function noUnknownAndKorean(page, w, urls) {
   const pages = [base, `${base}events/`, `${base}players/`, `${base}maps/`, `${base}help-wanted/`, ...urls.events, ...urls.players, ...urls.maps, ...urls.matches, ...urls.series, ...urls.years, ...urls.items, ...urls.help];
   let hangulNodes = 0;
+  const polishSeen = newPolishSeen();
   for (const url of pages) {
     await page.goto(url);
     const text = await page.locator('main').innerText();
@@ -162,7 +176,7 @@ async function noUnknownAndKorean(page, w, urls) {
     if (hit) fail(`${w}: ${url} prints "${hit[0].replace(/\s+/g, ' ')}"`);
     for (const problem of stray(text)) fail(`${w}: ${url} ${problem}`);
     for (const t of await danglingDots(page)) fail(`${w}: ${url} has a dangling separator in "${t}"`);
-    for (const problem of await polishProblems(page, w)) fail(`${w}: ${url} ${problem}`);
+    for (const problem of await polishProblems(page, polishSeen)) fail(`${w}: ${url} ${problem}`);
     const bad = await page.evaluate(() => {
       const re = /[ᄀ-ᇿ㄰-㆏가-힯]/;
       const found = []; let n = 0;
@@ -178,7 +192,7 @@ async function noUnknownAndKorean(page, w, urls) {
     if (bad.found.length) fail(`${w}: ${url} Hangul without lang=ko: ${bad.found.join(', ')}`);
   }
   console.log(w, 'polish cases met', JSON.stringify(polishSeen));
-  if (Object.values(polishSeen).some((n) => n === 0)) fail(`${w}: a #38 case was never met: ${JSON.stringify(polishSeen)}`);
+  if (Object.entries(polishSeen).some(([k, n]) => n === 0 && (k !== 'wrapped' || w <= 375))) fail(`${w}: a #38 case was never met: ${JSON.stringify(polishSeen)}`);
   console.log(w, 'pages scanned', pages.length, 'Hangul text nodes', hangulNodes);
   if (hangulNodes === 0) fail(`${w}: found no Hangul to check`);
 }
@@ -262,12 +276,12 @@ async function findFilters(page, w) {
   await page.goto(`${base}find/?year=2001&kind=game`);
   await page.waitForSelector('#results .frow');
   const g = await page.evaluate(() => {
-    const d = document.querySelector('#ui details.filters');
+    const d = document.querySelector('#ui details.findfilt');
     const sum = d?.querySelector(':scope > summary');
     return { has: !!d, open: d?.open, summary: sum?.textContent.trim(), sumH: sum && sum.getBoundingClientRect().height, sumShown: sum && getComputedStyle(sum).display !== 'none', firstTop: document.querySelector('#results .row').getBoundingClientRect().top, innerH: innerHeight };
   });
   console.log(w, 'find filters', JSON.stringify(g));
-  if (!g.has) return fail(`${w}: Find has no details.filters disclosure`);
+  if (!g.has) return fail(`${w}: Find has no details.findfilt disclosure`);
   if (w >= 1000) {
     if (!g.open) fail(`${w}: Find filters are collapsed on desktop`);
     if (g.sumShown) fail(`${w}: Find "Filters" summary is shown beside the open desktop sidebar`);
@@ -277,13 +291,42 @@ async function findFilters(page, w) {
   if (!/^Filters \(2\)$/.test(g.summary)) fail(`${w}: summary reads "${g.summary}", want "Filters (2)" for year+type`);
   if (g.sumH < 44) fail(`${w}: Filters summary is ${Math.round(g.sumH)} px tall (needs 44)`);
   if (g.firstTop >= g.innerH) fail(`${w}: first Find result starts at y=${Math.round(g.firstTop)}, below the first screen (${g.innerH})`);
-  await page.click('#ui details.filters > summary');
+  await page.click('#ui details.findfilt > summary');
   const before = await page.textContent('#count');
   await page.click('#f-kind button[aria-pressed=true]');
   await page.waitForFunction((b) => document.getElementById('count').textContent !== b, before);
-  const after = await page.$eval('#ui details.filters > summary', (s) => s.textContent.trim());
+  const after = await page.$eval('#ui details.findfilt > summary', (s) => s.textContent.trim());
   if (after !== 'Filters (1)') fail(`${w}: after clearing the type the summary reads "${after}"`);
   if (!(await page.evaluate(() => document.activeElement?.dataset?.facet === 'kind'))) fail(`${w}: focus left the type chip after toggling it inside Filters`);
+}
+
+// The race matrix (#38 retry): the Find sidebar must not pick up the events-page grid. The matrix fills its column and no
+// header, count or word inside it breaks across lines mid-word.
+async function findMatrix(browser, width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  await page.goto(`${base}find/`);
+  await page.waitForSelector('#results .frow');
+  await openFilters(page);
+  const m = await page.evaluate(() => {
+    const mx = document.querySelector('.mx');
+    const column = document.querySelector('.findfilters').getBoundingClientRect().width;
+    const broken = [];
+    for (const cell of mx.querySelectorAll(':scope > div, button')) {
+      const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (t.parentElement.closest('.sr')) continue;
+        for (const word of t.nodeValue.matchAll(/\S+/g)) {
+          const r = document.createRange(); r.setStart(t, word.index); r.setEnd(t, word.index + word[0].length);
+          if (r.getClientRects().length > 1) broken.push(word[0]);
+        }
+      }
+    }
+    return { mx: mx.getBoundingClientRect().width, column, broken };
+  });
+  console.log(width, 'find matrix', JSON.stringify(m));
+  if (m.mx < m.column * 0.9) fail(`${width}: race matrix is ${Math.round(m.mx)} px in a ${Math.round(m.column)} px filter column (needs 90%)`);
+  if (m.broken.length) fail(`${width}: race matrix words broken across lines: ${m.broken.join(', ')}`);
+  await page.close();
 }
 
 // The Korean line under a scoreboard name keeps a gap from the name's underline.
@@ -427,6 +470,7 @@ async function drive(browser, viewport, urls) {
   await probe.close();
   console.log('crawled', urls.series.length, 'series', urls.years.length, 'years', urls.items.length, 'items', urls.help.length, 'help-wanted events,', urls.events.length, 'events', urls.matches.length, 'matches', urls.players.length, 'players', urls.maps.length, 'maps');
   for (const v of VIEWS) await drive(browser, v, urls);
+  for (const width of [375, 900, 1440]) await findMatrix(browser, width);
   await browser.close();
   console.log(process.exitCode ? 'a11y FAILED' : 'a11y ok', out);
 })();

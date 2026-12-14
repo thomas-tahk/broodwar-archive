@@ -61,7 +61,7 @@ const refSources = [
                 ? <a class="un-game" href={`#game-${nextGame.set}`}>Game {nextGame.set} · {mapName(nextGame)}</a>
                 : <span class="un-end">That was the last game of this match.</span>}
               {nextMatch
-                ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}>Next match: <span class="res">{orderedPlayers(nextMatch).map((id) => shownName(id)).join(' vs ')} · </span>{stageOf(nextMatch)}</a>
+                ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}><span>Next match: <span class="res">{orderedPlayers(nextMatch).map((id) => shownName(id)).join(' vs ')} · </span>{stageOf(nextMatch)}</span></a>
                 : nextGame ? null : <><span class="un-end">Last match in {event?.name ?? match.event}.</span> <a class="un-match" href={href(`events/${match.event}/`)}>Back to {event?.name ?? match.event}</a></>}
             </nav>
             {copies.length > 0 && (
