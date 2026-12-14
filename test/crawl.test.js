@@ -4,7 +4,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { crawl, htmlFiles } from '../tools/crawl-links.mjs';
+import { crawl, htmlFiles, matchReach } from '../tools/crawl-links.mjs';
 
 const ORIGIN = 'https://example.test';
 const NOINDEX = '<meta name="robots" content="noindex"';
@@ -56,6 +56,36 @@ test('crawler flags a broken link, an out-of-base link and a foreign canonical (
     const r = crawl(dir, ORIGIN, '/x/');
     assert.equal(r.problems.length, 3);
     assert.equal(r.originUrlsChecked, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const countYaml = (dir) => fs.readdirSync(dir, { withFileTypes: true })
+  .reduce((n, e) => n + (e.isDirectory() ? countYaml(path.join(dir, e.name)) : e.name.endsWith('.yaml') ? 1 : 0), 0);
+
+test('a crawl from home reaches every match page by plain links (count == match YAMLs)', () => {
+  const out = build('/broodwar-archive/', false);
+  try {
+    const reach = matchReach(out, ORIGIN, '/broodwar-archive/');
+    assert.equal(reach.total, countYaml('catalog/matches'));
+    assert.equal(reach.reached, reach.total, `unreached: ${reach.missing.join(', ')}`);
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('matchReach reports a match page nothing links to', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-reach-'));
+  try {
+    for (const p of ['matches/e/linked', 'matches/e/orphan']) {
+      fs.mkdirSync(path.join(dir, p), { recursive: true });
+      fs.writeFileSync(path.join(dir, p, 'index.html'), '');
+    }
+    fs.writeFileSync(path.join(dir, 'index.html'), '<a href="/x/matches/e/linked/?a=1#b">m</a>');
+    const r = matchReach(dir, ORIGIN, '/x/');
+    assert.deepEqual([r.total, r.reached], [2, 1]);
+    assert.ok(r.missing[0].endsWith(path.join('orphan', 'index.html')));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
