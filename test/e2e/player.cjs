@@ -76,7 +76,9 @@ async function upNext(browser) {
   await page.goto(base + MATCH);
   const text = (await page.locator('section.game:not([hidden]) .upnext').innerText()).replace(/\s+/g, ' ');
   console.log('final up next ->', text);
-  if (!/Last match in 2001 SKY OSL/i.test(text) || (await page.locator('section.game:not([hidden]) a.un-match[href*="/matches/"]').count())) fail(`final offers a next match: ${text}`);
+  const another = await page.locator('section.game:not([hidden]) .un-game').count();
+  if (another ? /Last match in/.test(text) : !/Last match in 2001 SKY OSL/.test(text)) fail(`final up next wording: ${text}`);
+  if ((await page.locator('section.game:not([hidden]) a.un-match[href*="/matches/"]').count())) fail(`final offers a next match: ${text}`);
   await page.close();
 }
 

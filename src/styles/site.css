@@ -141,8 +141,9 @@ h2{font-size:1.8rem;color:var(--fg);margin:1.8rem 0 .6rem}
 .copy dl{display:grid;grid-template-columns:auto 1fr;gap:.15rem .8rem;margin:.4rem 0;font-size:.9rem}
 .copy dt{color:var(--mute)}.copy dd{margin:0}
 .sources{padding-left:1.2rem}
-.sources li{margin:.3rem 0}
-.sources a{display:inline-block;padding:.35rem 0}
+.sources li{margin:.3rem 0;padding:.35rem 0}
+/* inline, not inline-block: the bullet sits beside the FIRST line of a wrapped URL */
+.sources a{display:inline;padding:.35rem 0;overflow-wrap:anywhere}
 .refhead{font-size:1.1rem;margin:1rem 0 .2rem;color:var(--mute)}
 /* gap view */
 .gapgrid,.gaplegend{list-style:none;margin:.8rem 0;padding:0}
@@ -298,6 +299,10 @@ label.grp{display:block}
 .gradelist li{display:grid;grid-template-columns:9.5rem 1fr;gap:.8rem;align-items:baseline;padding:.7rem 0;border-top:2px solid var(--line)}
 .gradelist .grade{justify-self:start}
 .gradelist .count{display:block}
+
+/* Find filters: a native disclosure on phones; the desktop sidebar is open all the time (the page script opens it) */
+.filters>summary{display:flex;align-items:center;min-height:44px;margin:.8rem 0 0;padding:0 .9rem;background:var(--panel);border:2px solid var(--ctl);font-weight:700;cursor:pointer}
+@media(min-width:1000px){.filters>summary{display:none}}
 
 /* Find at desktop width: filters in a sidebar beside the results (stacked on phones) */
 @media(min-width:1000px){
