@@ -6,7 +6,7 @@ const os = require('node:os');
 const base = (process.env.SITE_URL || 'http://localhost:4321/broodwar-archive/').replace(/\/?$/, '/');
 const out = process.env.OUT || os.tmpdir();
 const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
-const FOOTER = ['About', 'How grades work', 'Help fill the gaps', 'Source on GitHub'];
+const FOOTER = ['About', 'How grades work', 'Help wanted', 'Source on GitHub'];
 const VIEW = { width: 375, height: 812 };
 
 async function aboveTheFold(browser) {

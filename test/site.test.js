@@ -48,7 +48,7 @@ test('fixture catalog renders everything it knows', async (t) => {
       const html = read(p);
       has(html, `href="${BASE}help-wanted/"`);
       for (const k of ["events", "players", "maps", "help-wanted"]) has(html, `href="${BASE}${k}/"`);
-      has(html, 'Help fill the gaps');
+      has(html, 'Help wanted');
       has(html, `href="${BASE}about/"`);
       has(html, `href="${BASE}how-grades-work/"`);
       assert.ok(!html.includes('No video is hosted'), 'old link-only footer text is gone');
@@ -151,7 +151,7 @@ test('fixture catalog renders everything it knows', async (t) => {
         const row = html.split(`class="row" href="${BASE}matches/${m.event}/${m.id}/"`)[1]?.split('</a>')[0];
         assert.ok(row, `no link for ${m.fullId}`);
         const n = m.games.reduce((k, g) => k + g.copies.length, 0);
-        assert.ok(row.includes(n ? `${n} cop${n === 1 ? 'y' : 'ies'}` : 'No video known'), `${m.fullId} video count`);
+        assert.ok(row.includes(n ? `${n} cop${n === 1 ? 'y' : 'ies'}` : 'No copy known'), `${m.fullId} video count`);
       }
     }
   });
@@ -185,7 +185,7 @@ test('fixture catalog renders everything it knows', async (t) => {
           for (const v of [{ 'fan-upload': 'Fan upload', 'ogn-ai-upscale': 'AI upscale', 'ogn-official': 'Original broadcast', torrent: 'Torrent', other: 'Other copy' }[c.kind] ?? c.kind, c.title, c.uploader, c.resolution, c.grade_note].filter(Boolean)) has(chunk, v);
           if (c.fps != null) has(chunk, `${c.fps} fps`);
           if (c.segment) { has(chunk, c.segment.start); has(chunk, c.segment.end); }
-          has(chunk, 'Watch on example.com');
+          has(chunk, 'Open on example.com');
           has(chunk, 'rel="noopener noreferrer"');
         });
       });
@@ -210,12 +210,12 @@ test('fixture catalog renders everything it knows', async (t) => {
     assert.ok(!html.includes('Won') && !html.includes('Lost'));
     // Undated row sorts last inside its event; unknown opponent is plain text, not a link.
     const zeta = html.split('<section class="evgroup"')[2];
-    assert.ok(zeta.indexOf('2001.09.01') < zeta.indexOf('Date unknown'), 'undated last');
+    assert.ok(zeta.indexOf('2001.09.01') < zeta.indexOf('matches/fixture-zeta/tbd/'), 'undated last');
     const tbd = rowOf('matches/fixture-zeta/tbd');
-    has(tbd, 'vs Unknown');
-    has(tbd, 'Result unknown');
+    has(tbd, 'vs \u2014');
+    has(tbd, '<b class="res">\u2014</b>');
     assert.ok(!/vs <a/.test(tbd), 'unknown opponent not linked');
-    has(tbd, 'Map unknown');
+    assert.ok(!/unknown/i.test(tbd), 'no "unknown" printed as data');
     has(html, 'Fixture interview');
     has(html, 'https://example.com/players/alpha');
   });
@@ -223,13 +223,13 @@ test('fixture catalog renders everything it knows', async (t) => {
   await t.test('item page shows kind, date, linked records and every external url', () => {
     const interview = read('items/fixture-interview');
     has(interview, 'Fixture interview');
-    has(interview, 'interview · Date unknown');
+    has(interview, 'Item // Interview');
     has(interview, `href="${BASE}players/alpha/"`);
     has(interview, `href="${BASE}events/fixture-league/"`);
     has(interview, `href="${BASE}maps/map-one/"`);
     has(interview, 'href="https://example.com/fixture-interview" target="_blank" rel="noopener noreferrer"');
     const note = read('items/fixture-match-note');
-    has(note, 'article · 2000.06.02');
+    has(note, 'Article · 2000.06.02');
     has(note, `href="${BASE}matches/fixture-cup/semi/"`);
     has(note, 'href="https://example.com/fixture-match-note-mirror"');
     has(note, 'Open on example.com (1)');
@@ -272,7 +272,7 @@ test('fixture catalog renders everything it knows', async (t) => {
     const html = read('matches/fixture-league/final');
     has(html, `href="${BASE}players/alpha/"`);
     has(html, `href="${BASE}maps/map-one/"`);
-    has(read('matches/fixture-league/ro8-a-2'), 'Map: Unknown');
+    has(read('matches/fixture-league/ro8-a-2'), 'Map: \u2014');
   });
 
   await t.test('lost game shows X and lost text', () => {
@@ -284,17 +284,17 @@ test('fixture catalog renders everything it knows', async (t) => {
   await t.test('game with no copy and null fields says so plainly', () => {
     const html = read('matches/fixture-league/ro8-a-2');
     has(html, 'No copy known yet');
-    has(html, 'Date: Unknown');
-    has(html, 'Map: Unknown');
-    has(html, 'Winner: Unknown');
-    has(html, 'Result: Unknown');
+    has(html, 'Date: \u2014');
+    has(html, 'Map: \u2014');
+    has(html, 'Winner: \u2014');
+    has(html, 'Result: \u2014');
   });
 
   await t.test('races are only shown when known', () => {
     const html = read('matches/fixture-league/final');
     has(html, 'Terran');
     has(html, 'Zerg');
-    has(html, 'Race unknown');
+    has(html, 'Race not recorded');
     has(html, 'https://example.com/players/alpha-hangul');
     has(html, '알파');
   });
@@ -319,7 +319,7 @@ test('featured match card reads "<p1> vs <p2> · <event name>"', () => {
   has(read(''), 'Alpha vs Charlie · Fixture League 2000');
 });
 
-test('sparse home: featured hidden, undated item under "Year unknown" last, help panel shown', () => {
+test('sparse home: featured hidden, undated item under "Undated" last, help panel shown', () => {
   const dir = copyFixture();
   fs.writeFileSync(path.join(dir, 'featured.yaml'), 'featured: []\n');
   fs.writeFileSync(path.join(dir, 'items/undated.yaml'), [
@@ -329,8 +329,8 @@ test('sparse home: featured hidden, undated item under "Year unknown" last, help
   build(dir);
   const html = read('');
   assert.ok(!html.includes('id="featured-h"'), 'featured section hidden');
-  has(html, 'Year unknown');
-  assert.ok(html.indexOf('<h3>2000</h3>') < html.indexOf('Year unknown'), 'unknown year last');
+  has(html, '<h3>Undated</h3>');
+  assert.ok(html.indexOf('<h3>2000</h3>') < html.indexOf('<h3>Undated</h3>'), 'undated last');
   has(html, `href="${BASE}items/undated/"`);
   has(html, 'Help build the archive');
   has(html, `href="${BASE}help-wanted/"`);

@@ -13,7 +13,7 @@ const state = stateOf(game, sources);
 const firstIndex = Math.max(0, sources.findIndex((s) => s.embed));
 const first = sources[firstIndex];
 const kindName = (c) => COPY_KINDS[c.kind] ?? c.kind;
-const pickerSub = (c) => [c.resolution, c.fps != null ? `${c.fps} fps` : null, lengthOf(c)].filter(Boolean).join(' · ') || 'Details unknown';
+const pickerSub = (c) => [c.resolution, c.fps != null ? `${c.fps} fps` : null, lengthOf(c)].filter(Boolean).join(' · ') || null;
 const addCopy = formUrl(REPO_URL, 'copy', { recordId: match.fullId, game: game.set });
 const [r0, r1] = sideIdx(match).map((i) => game.races?.[i] ?? null);
 const poster = `Game ${game.set} · ${mapName}`;
@@ -50,11 +50,11 @@ const poster = `Game ${game.set} · ${mapName}`;
     <div class="cp" role="group" aria-label={`Choose a copy of game ${game.set}`} hidden={copies.length < 2}>
       {copies.map((c, ci) => (
         <button type="button" data-embed={sources[ci].embed ?? ''} data-adapter={sources[ci].adapter} data-open={c.url} data-label={sources[ci].label} data-site={sources[ci].site} aria-pressed={ci === firstIndex ? 'true' : 'false'}>
-          {kindName(c)}<small>{pickerSub(c)}</small>
+          {kindName(c)}{pickerSub(c) && <small>{pickerSub(c)}</small>}
         </button>
       ))}
     </div>
-    <a class="openlink" data-openlink href={first.open} target="_blank" rel="noopener noreferrer">Open on {first.site} &#8599;</a>
+    <a class="openlink" data-openlink hidden={!first.embed} href={first.open} target="_blank" rel="noopener noreferrer">Open on {first.site} &#8599;</a>
   </div>
 )}
 <script>
@@ -76,6 +76,11 @@ const poster = `Game ${game.set} · ${mapName}`;
     ply.querySelector('.facade').hidden = !embeddable || Boolean(ply.querySelector('iframe'));
     ply.querySelector('.ext').hidden = embeddable;
     if (!copyButton) return;
+    // One open-on-site action: the panel button when the copy cannot play here, the link under the switcher when it can.
+    const link = ply.closest('.js-only').querySelector('[data-openlink]');
+    link.hidden = !embeddable;
+    link.href = copyButton.dataset.open;
+    link.textContent = `Open on ${copyButton.dataset.site} \u2197`;
     ply.dataset.src = copyButton.dataset.embed;
     ply.dataset.adapter = copyButton.dataset.adapter;
     ply.querySelector('[data-psrc]').textContent = copyButton.dataset.label;
@@ -109,9 +114,6 @@ const poster = `Game ${game.set} · ${mapName}`;
       const ply = wrap.querySelector('.ply');
       const playing = Boolean(ply.querySelector('iframe'));
       wrap.querySelectorAll('.cp button').forEach((o) => o.setAttribute('aria-pressed', String(o === button)));
-      const link = wrap.querySelector('[data-openlink]');
-      link.href = button.dataset.open;
-      link.textContent = `Open on ${button.dataset.site} ↗`;
       ply.querySelector('iframe')?.remove();
       show(ply, button);
       if (playing && button.dataset.embed) mount(ply);

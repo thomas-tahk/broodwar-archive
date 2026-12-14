@@ -1,4 +1,4 @@
-# Test fixture — fictional. Bo5: 1 YouTube (2 copies, one with a segment), 2 archive.org, 3 external-only, 4 no copy, 5 lost.
+# Test fixture — fictional. Bo5: 1 YouTube (2 copies: www with a segment, m.youtube.com whole), 2 archive.org, 3 external-only, 4 no copy, 5 lost.
 id: states
 event: fixture-player
 stage: Final
@@ -24,7 +24,7 @@ games:
         grade: B
         grade_note: clean re-encode
         segment: {start: "00:10:00", end: "00:32:00"}
-      - url: https://www.youtube.com/watch?v=BBBBBBBBBBB
+      - url: https://m.youtube.com/watch?v=BBBBBBBBBBB
         kind: fan-upload
         title: null
         uploader: somefan

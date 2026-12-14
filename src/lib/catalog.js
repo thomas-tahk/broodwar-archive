@@ -60,8 +60,15 @@ export function playerOf(id) {
   return players.get(id) ?? { id, name: null, hangul: null, race: null };
 }
 
-/** Display name for a player id; 'Unknown' when no name is known. */
+/** Printed for a value nobody has recorded. Never the word "Unknown". */
+export const NONE = '\u2014';
+/** "a · b" without the empty parts. */
+export const dotted = (...parts) => parts.filter(Boolean).join(' \u00b7 ');
+
+/** Sort and search key for a player id: the name, or 'Unknown' when none is recorded. Not for display: use shownName. */
 export const nameOf = (id) => playerOf(id).name ?? 'Unknown';
+/** Name to print: a dash when none is known ('Unknown' stays a search/sort key only, never shown as data). */
+export const shownName = (id) => playerOf(id).name ?? NONE;
 /** Indexes into match.players in result-independent display order (see tools/catalog/sides.js). */
 export const sideIdx = (m) => sideIndexes(m.players, nameOf);
 export const orderedPlayers = (m) => orderedSides(m, nameOf);
@@ -76,16 +83,16 @@ export function href(p) {
 }
 
 /** "Round of 8 · Group A" style stage line for a match. */
-export const stageOf = (m) => [m.stage ?? 'Stage unknown', m.group && `Group ${m.group}`].filter(Boolean).join(' · ');
+export const stageOf = (m) => dotted(m.stage, m.group && `Group ${m.group}`);
 
 export const REPO_URL = 'https://github.com/thomas-tahk/broodwar-archive';
 
-/** "2001.12.28" style date; unknown stays unknown. */
-export const ymd = (d) => (d ? d.replaceAll('-', '.') : 'Date unknown');
+/** "2001.12.28" style date; empty when undated. */
+export const ymd = (d) => (d ? d.replaceAll('-', '.') : '');
 
 const STAGE_ORDER = ['Round of 16', 'Round of 8', 'Semifinal', 'Third place', 'Final'];
 /** Tab a match belongs to: tiebreakers sit with their round. */
-export const stageTabOf = (m) => (m.stage ?? 'Stage unknown').replace(/ tiebreaker$/, '');
+export const stageTabOf = (m) => (m.stage ?? 'Other').replace(/ tiebreaker$/, '');
 const stageRank = (s) => { const i = STAGE_ORDER.indexOf(s); return i < 0 ? STAGE_ORDER.length : i; };
 const groupTitle = (m) => `${m.stage?.endsWith('tiebreaker') ? 'Tiebreaker ' : ''}${m.group ? `Group ${m.group}` : ''}`.trim();
 /** Round tabs for a match list: [{ key, label, groups: [{ title, matches }] }], bracket order. */
@@ -115,7 +122,7 @@ export const copyCount = (m) => m.games.reduce((n, g) => n + (g.copies ?? []).le
 
 /** Plain-word quality labels (letter grades stay visible but small). */
 export const GRADE_WORDS = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost' };
-export const COPY_KINDS = { 'ogn-official': 'Original broadcast', 'ogn-ai-upscale': 'AI upscale', 'fan-upload': 'Fan upload', torrent: 'Torrent', other: 'Other copy' };
+export { COPY_KINDS, kindLabel } from './kinds.js';
 
 /** "41:25" when the grade note states a length; null otherwise (never guessed). */
 export const lengthOf = (c) => c.grade_note?.match(/(\d{1,2}:\d{2}(?::\d{2})?) long/)?.[1] ?? null;
@@ -140,8 +147,8 @@ export function nextMatchOf(match) {
   return match.date && next && !next.date ? null : next;
 }
 
-/** "YouTube" or the host name, for "Open on ..." links. */
-export const siteName = (url) => (['youtube.com', 'youtu.be'].includes(host(url)) ? 'YouTube' : host(url));
+/** "YouTube" (any YouTube host: www, m., music., youtu.be) or the host name, for "Open on ..." links. */
+export const siteName = (url) => (/(^|\.)(youtube\.com|youtu\.be)$/.test(host(url)) ? 'YouTube' : host(url));
 
 /** Latest known match date among rows, '' when none is dated. */
 const latestDate = (rows) => rows.reduce((max, r) => (r.match.date && r.match.date > max ? r.match.date : max), '');
@@ -208,5 +215,5 @@ export function refHref(type, record) {
 export function labelOf(type, r) {
   if (type !== 'match') return r.name ?? r.title ?? r.id;
   const eventName = events.find((e) => e.id === r.event)?.name ?? r.event;
-  return `${orderedPlayers(r).map(nameOf).join(' vs ')} · ${eventName}`;
+  return `${orderedPlayers(r).map(shownName).join(' vs ')} · ${eventName}`;
 }

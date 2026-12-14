@@ -4,11 +4,12 @@ import GradeBadge from '../../../components/GradeBadge.astro';
 import MatchHero from '../../../components/MatchHero.astro';
 import MissingPanel from '../../../components/MissingPanel.astro';
 import QualityLegend from '../../../components/QualityLegend.astro';
+import Lang from '../../../components/Lang.astro';
 import Player from '../../../components/Player.astro';
 import Race from '../../../components/Race.astro';
 import ItemList from '../../../components/ItemList.astro';
 import Sources from '../../../components/Sources.astro';
-import { allMatches, events, maps, playerOf, hasPlayer, host, href, embedOf, COPY_KINDS, nameOf, stageOf, nextMatchOf, sideIdx, winnerScore, orderedPlayers } from '../../../lib/catalog.js';
+import { allMatches, events, maps, playerOf, hasPlayer, href, embedOf, siteName, COPY_KINDS, shownName, NONE, stageOf, nextMatchOf, sideIdx, winnerScore, orderedPlayers } from '../../../lib/catalog.js';
 import { missingItems } from '../../../lib/help.js';
 import { bestGrade } from '../../../../tools/catalog/grades.js';
 
@@ -21,10 +22,11 @@ const order = sideIdx(match);
 const sides = order.map((i) => playerOf(match.players[i]));
 const [a, b] = sides;
 const raceOf = (g, i) => g.races?.[order[i]] ?? null;
-const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : 'Unknown');
+const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : NONE);
 const mapVersion = (g) => (g.map ? maps.get(g.map)?.version ?? null : null);
-const winnerName = (g) => (g.winner ? playerOf(g.winner).name ?? 'Unknown' : 'Unknown');
+const winnerName = (g) => (g.winner ? playerOf(g.winner).name ?? NONE : NONE);
 const kindName = (c) => COPY_KINDS[c.kind] ?? c.kind;
+const quality = (c) => [c.resolution, c.fps != null && `${c.fps} fps`].filter(Boolean).join(' @ ');
 const nextMatch = nextMatchOf(match);
 const listedAsMissing = new Set(missingItems(match).filter((i) => i.form === 'copy').map((i) => i.game));
 const refSources = [
@@ -32,10 +34,10 @@ const refSources = [
   ...[...new Set(match.games.map((g) => g.map).filter(Boolean))].map((id) => ({ label: `Map ${maps.get(id)?.name ?? id}`, sources: maps.get(id)?.sources, fieldSources: maps.get(id)?.field_sources })),
 ].filter((r) => r.sources?.length);
 ---
-<Base title={`${a.name ?? 'Unknown'} vs ${b.name ?? 'Unknown'}`} nav="events">
+<Base title={`${a.name ?? NONE} vs ${b.name ?? NONE}`} nav="events">
   <p class="crumbs"><a href={href(`events/${match.event}/`)}>&larr; {event?.name ?? match.event}</a></p>
   <MatchHero match={match} />
-  <p class="meta">Date: {match.date ?? 'Unknown'} · Format: {match.format ?? 'Unknown'}<span class="res"> · Result: {match.winner ? `${playerOf(match.winner).name ?? 'Unknown'} won${winnerScore(match) ? ` (${winnerScore(match)})` : ''}` : 'Unknown'}</span></p>
+  <p class="meta">Date: {match.date ?? NONE} · Format: {match.format ?? NONE}<span class="res"> · Result: {match.winner ? `${shownName(match.winner)} won${winnerScore(match) ? ` (${winnerScore(match)})` : ''}` : NONE}</span></p>
 
   <div class="watchgrid">
     <div class="stage">
@@ -59,7 +61,7 @@ const refSources = [
                 ? <a class="un-game" href={`#game-${nextGame.set}`}>Game {nextGame.set} · {mapName(nextGame)}</a>
                 : <span class="un-end">That was the last game of this match.</span>}
               {nextMatch
-                ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}>Next match: <span class="res">{orderedPlayers(nextMatch).map((id) => nameOf(id)).join(' vs ')} · </span>{stageOf(nextMatch)}</a>
+                ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}>Next match: <span class="res">{orderedPlayers(nextMatch).map((id) => shownName(id)).join(' vs ')} · </span>{stageOf(nextMatch)}</a>
                 : <><span class="un-end">Last match in {event?.name ?? match.event}.</span> <a class="un-match" href={href(`events/${match.event}/`)}>Back to {event?.name ?? match.event}</a></>}
             </nav>
             {copies.length > 0 && (
@@ -70,13 +72,13 @@ const refSources = [
                     <li class="copy">
                       <GradeBadge grade={c.grade} /> <span class="mono">{kindName(c)}</span>
                       <dl>
-                        <dt>Title</dt><dd>{c.title ?? 'Unknown'}</dd>
-                        <dt>Uploader</dt><dd>{c.uploader ?? 'Unknown'}</dd>
-                        <dt>Quality</dt><dd>{c.resolution ?? 'Unknown'} @ {c.fps != null ? `${c.fps} fps` : 'Unknown fps'}</dd>
-                        <dt>Grade note</dt><dd>{c.grade_note ?? 'Unknown'}</dd>
-                        <dt>Segment</dt><dd>{c.segment ? `${c.segment.start} – ${c.segment.end}` : 'Whole upload / unknown'}</dd>
+                        {c.title && <><dt>Title</dt><dd><Lang text={c.title} /></dd></>}
+                        {c.uploader && <><dt>Uploader</dt><dd>{c.uploader}</dd></>}
+                        {quality(c) && <><dt>Quality</dt><dd>{quality(c)}</dd></>}
+                        {c.grade_note && <><dt>Grade note</dt><dd>{c.grade_note}</dd></>}
+                        <dt>Segment</dt><dd>{c.segment ? `${c.segment.start} – ${c.segment.end}` : 'Whole upload'}</dd>
                       </dl>
-                      <a class="watch" href={c.url} target="_blank" rel="noopener noreferrer" aria-label={`Watch game ${g.set}, ${kindName(c)}, grade ${c.grade ?? 'ungraded'}, on ${host(c.url)}`}>Watch on {host(c.url)} &#8599;</a>
+                      <a class={`watch ${embedOf(c.url, c.segment) ? '' : 'nojs-link'}`} href={c.url} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${siteName(c.url)}: game ${g.set}, ${kindName(c)}, grade ${c.grade ?? 'ungraded'}`}>Open on {siteName(c.url)} &#8599;</a>
                     </li>
                   ))}
                 </ul>

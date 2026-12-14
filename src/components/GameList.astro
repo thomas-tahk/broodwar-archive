@@ -1,16 +1,16 @@
 ---
 // Games grouped by event. `focus` = player id (shows opponent + result for them) or null (map page: shows both players).
 import GradeBadge from './GradeBadge.astro';
-import { orderedPlayers, maps, nameOf, hasPlayer, ymd, stageOf, href } from '../lib/catalog.js';
+import { orderedPlayers, maps, shownName, hasPlayer, ymd, stageOf, href, dotted, NONE } from '../lib/catalog.js';
 import { bestGrade } from '../../tools/catalog/grades.js';
 
 const { groups, focus = null } = Astro.props;
 const linkable = (id) => Boolean(id) && hasPlayer(id);
 function result(g) {
-  if (!g.winner) return 'Result unknown';
+  if (!g.winner) return NONE;
   return g.winner === focus ? 'Win' : 'Loss';
 }
-const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : 'Map unknown');
+const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : null);
 ---
 {groups.map(({ event, rows }) => (
   <section class="evgroup" aria-label={event.name}>
@@ -20,17 +20,17 @@ const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : 'Map unknown');
         const opp = focus ? match.players.find((p) => p !== focus) : null;
         return (
           <li class="grow">
-            <span class="when">{ymd(match.date)} · {stageOf(match)}</span>
+            <span class="when">{dotted(ymd(match.date), stageOf(match))}</span>
             <span class="gwho">
               {focus
-                ? <>vs {linkable(opp) ? <a href={href(`players/${opp}/`)}>{nameOf(opp)}</a> : nameOf(opp)} · {game.map && maps.has(game.map) ? <a href={href(`maps/${game.map}/`)}>{mapName(game)}</a> : mapName(game)}</>
-                : <>{orderedPlayers(match).map((id, i) => <>{i === 1 && ' vs '}{linkable(id) ? <a href={href(`players/${id}/`)}>{nameOf(id)}</a> : nameOf(id)}</>)}</>}
+                ? <>vs {linkable(opp) ? <a href={href(`players/${opp}/`)}>{shownName(opp)}</a> : shownName(opp)}{mapName(game) && <> · {maps.has(game.map) ? <a href={href(`maps/${game.map}/`)}>{mapName(game)}</a> : mapName(game)}</>}</>
+                : <>{orderedPlayers(match).map((id, i) => <>{i === 1 && ' vs '}{linkable(id) ? <a href={href(`players/${id}/`)}>{shownName(id)}</a> : shownName(id)}</>)}</>}
               {' · '}Game {game.set}
             </span>
             <span class="gend">
               {focus
                 ? <b class={game.winner === focus ? 'res win' : 'res'}>{result(game)}</b>
-                : <span class="res">{game.winner ? `${nameOf(game.winner)} won` : 'Result unknown'}</span>}
+                : <span class="res">{game.winner ? `${shownName(game.winner)} won` : NONE}</span>}
               <GradeBadge grade={bestGrade(game)} none={(game.copies ?? []).length === 0} />
               <a href={href(`matches/${match.event}/${match.id}/#game-${game.set}`)}>Open match</a>
             </span>

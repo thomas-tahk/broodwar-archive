@@ -38,7 +38,7 @@ async function shoot(browser, [width, height], pages) {
     errors.length = 0;
     const res = await page.goto(url);
     await page.waitForLoadState('networkidle').catch(() => {});
-    if (name === 'match') await page.waitForSelector('section.game:not([hidden]) iframe', { timeout: 15000 });
+    if (name === 'match') await page.waitForSelector('section.game:not([hidden]) .ply .play', { timeout: 15000 }); // the facade button; the iframe only loads on click
     const file = path.join(out, `${name}-${width}.png`);
     await page.screenshot({ path: file, fullPage: true });
     const { sw, iw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));

@@ -5,9 +5,9 @@ import Base from '../../layouts/Base.astro';
 import QualityLegend from '../../components/QualityLegend.astro';
 import { href } from '../../lib/catalog.js';
 ---
-<Base title="Find" nav="find">
+<Base title="Find a game" nav="find">
   <p class="kicker">Brood War broadcast archive</p>
-  <h1>Find</h1>
+  <h1>Find a game</h1>
   <noscript><p class="state">Search needs JavaScript. Browse by season from the home page instead.</p></noscript>
 
   <div id="find" class="js-only" data-manifest={href('find/manifest.json')} data-shards={href('find/shards/')} data-base={href('')}>
@@ -18,7 +18,8 @@ import { href } from '../../lib/catalog.js';
     </div>
     <div id="empty" class="state" hidden>The catalog has no games or items yet.</div>
 
-    <div id="ui" hidden>
+    <div id="ui" class="findgrid" hidden>
+      <div class="findfilters">
       <label class="grp" for="q">Search</label>
       <input class="fsel qbox" id="q" type="search" autocomplete="off" placeholder="Player, event, map or title" />
 
@@ -41,6 +42,9 @@ import { href } from '../../lib/catalog.js';
       <div class="grp"><label for="f-player">Player</label></div>
       <select class="fsel" id="f-player"></select>
       <div><button type="button" class="ghost" id="clear">Clear filters</button></div>
+      </div>
+
+      <div class="findresults">
 
       <h2 id="results-h" tabindex="-1">Results</h2>
       <p id="count" class="meta"></p>
@@ -50,10 +54,12 @@ import { href } from '../../lib/catalog.js';
       <ul class="rows" id="results"></ul>
       <button type="button" class="ghost" id="more" hidden>Show more</button>
       <QualityLegend />
+      </div>
     </div>
   </div>
 
   <script>
+    import { kindLabel } from '../../lib/kinds.js';
     import { byKindDateId, createSearch, firstShardKey, fromParams, pruneSelection, toParams } from '../../lib/search.js';
 
     const root = document.getElementById('find');
@@ -63,7 +69,6 @@ import { href } from '../../lib/catalog.js';
     const GRADE_WORD = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost' };
     const TIER = { big: 'Major', mid: 'Mid-size', small: 'Small' };
     const GRADE_FACET = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost', none: 'No copy / not graded' };
-    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     let search, labels, selection = {}, shown = PAGE, last;
     let records = [], loaded = new Set(), manifest, pending = 0, firstKey = '', failedYears = 0;
     const BATCH_MS = 300;
@@ -73,7 +78,7 @@ import { href } from '../../lib/catalog.js';
       kids.forEach((k) => n.append(k));
       return n;
     }
-    const race = (r) => el('span', { className: `rc r-${r ?? 'none'}` }, el('span', { textContent: r ?? '?', ariaHidden: 'true' }), el('span', { className: 'sr', textContent: RACE[r] ?? 'Race unknown' }));
+    const race = (r) => el('span', { className: `rc r-${r ?? 'none'}` }, el('span', { textContent: r ?? '?', ariaHidden: 'true' }), el('span', { className: 'sr', textContent: RACE[r] ?? 'Race not recorded' }));
     const gradeBadge = (g, copies) => {
       const b = el('span', { className: 'grade', textContent: GRADE_WORD[g] ?? (copies ? 'Not graded' : 'No copy') });
       b.dataset.grade = GRADE_WORD[g] ? g : 'none';
@@ -81,30 +86,31 @@ import { href } from '../../lib/catalog.js';
     };
 
     function gameRow(r) {
-      const [a, b] = [r.names[0] ?? 'Unknown', r.names[1] ?? 'Unknown'];
+      const [a, b] = [r.names[0] ?? '\u2014', r.names[1] ?? '\u2014'];
       const win = r.winner;
       const side = (name, rc, idx, left) => {
         const won = win && win === r.players[idx];
         return el('span', { className: won ? 'win' : '' }, ...(left ? [race(rc), ' ', name] : [name, ' ', race(rc)]));
       };
       return el('li', { className: 'frow' }, el('a', { className: 'row', href: root.dataset.base + r.url },
-        el('span', { className: 'when' }, (r.date ? r.date.replaceAll('-', '.') : 'Date unknown'), el('br'), `${r.stage ?? 'Stage unknown'} · G${r.set}`),
+        el('span', { className: 'when' }, (r.date ? r.date.replaceAll('-', '.') : 'Undated'), el('br'), `${r.stage ?? 'Other'} · G${r.set}`),
         el('span', { className: 'sb' }, side(a, r.races[0], 0, true), el('b', { textContent: 'vs' }), side(b, r.races[1], 1, false)),
-        el('span', { className: 'info' }, ...(r.mapName ? [`${r.mapName} `] : []), gradeBadge(r.grade, r.copies), ' ',
-          el('span', { className: `vid ${r.copies ? '' : 'none'}`, textContent: r.copies ? `▶ ${r.copies} ${r.copies === 1 ? 'copy' : 'copies'}` : 'No copy known' }))));
+        el('span', { className: 'info' }, ...(r.mapName ? [`${r.mapName} `] : []), gradeBadge(r.grade, r.copies),
+          ...(r.copies ? [' ', el('span', { className: 'vid', textContent: `▶ ${r.copies} ${r.copies === 1 ? 'copy' : 'copies'}` })] : []))));
     }
 
     function itemRow(r) {
       return el('li', { className: 'frow' }, el('a', { className: 'row', href: root.dataset.base + r.url },
-        el('span', { className: 'when', textContent: `${cap(r.kind)} · ${r.date ? r.date.replaceAll('-', '.') : 'Date unknown'}` }),
+        el('span', { className: 'when', textContent: `${kindLabel(r.kind)} · ${r.date ? r.date.replaceAll('-', '.') : 'Undated'}` }),
         el('span', { className: 'sb', textContent: r.title }),
         el('span', { className: 'info', textContent: [r.eventName, r.mapName].filter(Boolean).join(' · ') || 'Item page with the original link' })));
     }
 
     function chip(facet, value, label, count, small, cell) {
       const on = (selection[facet] ?? []).includes(String(value));
-      const b = el('button', { type: 'button', ariaPressed: String(on), textContent: small ? '' : `${label} ${count}` });
+      const b = el('button', { type: 'button', ariaPressed: String(on), textContent: small ? '' : `${label} ` });
       b.dataset.facet = facet; b.dataset.value = value; b.dataset.count = count;
+      if (!small) b.append(el('span', { className: 'cnt', textContent: count }));
       if (cell) b.dataset.cell = cell;
       if (small) b.append(el('span', { ariaHidden: 'true' }, el('b', { textContent: count }), small), el('span', { className: 'sr', textContent: `${label}, ${count} results` }));
       if (!on && count === 0) b.disabled = true;
@@ -149,10 +155,10 @@ import { href } from '../../lib/catalog.js';
       if (a?.dataset?.cell) return `[data-cell="${a.dataset.cell}"]`;
       return a?.dataset?.facet ? `[data-facet="${a.dataset.facet}"][data-value="${a.dataset.value}"]` : a?.id ? `#${a.id}` : null; };
 
-    function draw() {
+    function draw(speak = true) {
       const key = focusKey();
       const wasRow = document.activeElement?.matches?.('a.row');
-      render();
+      render(speak);
       // A row pushed off the rendered page by a shard landing leaves focus on <body>; park it on the Results heading.
       const target = key && (document.querySelector(key) ?? (wasRow ? $('results-h') : null));
       target?.focus({ preventScroll: true });
@@ -171,14 +177,14 @@ import { href } from '../../lib/catalog.js';
       region.textContent = region.textContent === text ? `${text}\u00a0` : text;
     }
 
-    function render() {
+    function render(speak) {
       const q = $('q').value;
       const { results, counts } = (last = search(q, selection));
       const noun = results.length === 1 ? 'result' : 'results';
       $('count').textContent = `${results.length} ${noun}${loadingNote()}`;
-      announce(`${results.length} ${noun}`);
+      if (speak) announce(`${results.length} ${noun}`);
       fillMatrix(counts);
-      fillChips('kind', counts, (k) => (k === 'game' ? 'Games' : cap(k)));
+      fillChips('kind', counts, (k) => (k === 'game' ? 'Games' : kindLabel(k)));
       fillChips('year', counts, (y) => y);
       fillChips('league', counts, (l) => labels.league[l] ?? l);
       fillChips('tier', counts, (t) => TIER[t] ?? t);
@@ -211,7 +217,7 @@ import { href } from '../../lib/catalog.js';
       let timer;
       $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { shown = PAGE; draw(); }, 100); });
       $('clear').addEventListener('click', () => { selection = {}; $('q').value = ''; shown = PAGE; draw(); });
-      $('more').addEventListener('click', () => { shown += PAGE; draw(); });
+      $('more').addEventListener('click', () => { shown += PAGE; draw(false); });
     }
 
     let wired = false;

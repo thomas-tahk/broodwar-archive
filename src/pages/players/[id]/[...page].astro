@@ -21,8 +21,8 @@ const name = player.name ?? player.id;
 <Base title={page.currentPage > 1 ? `${name} · page ${page.currentPage}` : name} nav="players">
   <p class="crumbs"><a href={href('players/')}>&larr; All players</a></p>
   <p class="kicker">Player</p>
-  <h1>{name}</h1>
-  <p class="meta">{player.hangul ?? 'Hangul unknown'} · Usual race: <Race race={player.race ?? null} /></p>
+  <h1 class="pn">{name}</h1>
+  <p class="meta">{player.hangul && <><span lang="ko">{player.hangul}</span> · </>}Usual race: <Race race={player.race ?? null} /></p>
   <h2>Games ({page.total})</h2>
   {page.total === 0
     ? <p class="state">No games recorded for this player yet.</p>

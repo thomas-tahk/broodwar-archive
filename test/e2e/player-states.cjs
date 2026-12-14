@@ -60,7 +60,7 @@ async function drive(browser, w, h) {
   await expectText(page, `${w} game 3 external`, `${game(3)} .ext`, /Plays on example\.com, not here.*Open it on example\.com/);
   if ((await page.getAttribute(`${game(3)} .ext a.pbtn-link`, 'href')) !== 'https://example.com/video/external-3') fail(`${w}: external panel lacks its open link`);
   if (await page.locator(`${game(3)} .play`).isVisible()) fail(`${w}: external-only game shows a play button`);
-  if ((await page.getAttribute(`${game(3)} [data-openlink]`, 'href')) !== 'https://example.com/video/external-3') fail(`${w}: external open link wrong`);
+  if (await page.locator(`${game(3)} [data-openlink]`).isVisible()) fail(`${w}: external game repeats the open link under the switcher`);
   await shot('state-external');
 
   // 4 and 5: designed empty states, each with an add-a-copy path.
