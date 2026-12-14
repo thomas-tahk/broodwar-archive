@@ -121,16 +121,10 @@ function itemErrors(entry, known) {
   return errors;
 }
 
-function blurbErrors(entry, f, i) {
-  return ['blurb', 'blurb_safe'].flatMap((key) => (f?.[key] == null || (typeof f[key] === 'string' && f[key].trim()) ? [] : [err(entry, `featured[${i}].${key}`, 'must be a non-empty line of text, or omitted')]));
-}
 
 function featuredErrors(entry, known) {
   const list = Array.isArray(entry.data.featured) ? entry.data.featured : [];
-  return list.flatMap((f, i) => [
-    ...linkError(entry, `featured[${i}].ref`, f?.ref, known),
-    ...blurbErrors(entry, f, i),
-  ]);
+  return list.flatMap((f, i) => linkError(entry, `featured[${i}].ref`, f?.ref, known));
 }
 
 function eventSeriesErrors(entry, known) {

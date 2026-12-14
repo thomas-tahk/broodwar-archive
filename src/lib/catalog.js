@@ -1,3 +1,4 @@
+import { sideIndexes, orderedSides } from '../../tools/catalog/sides.js';
 import path from 'node:path';
 import { loadCatalog } from '../../tools/catalog/load.js';
 
@@ -61,6 +62,9 @@ export function playerOf(id) {
 
 /** Display name for a player id; 'Unknown' when no name is known. */
 export const nameOf = (id) => playerOf(id).name ?? 'Unknown';
+/** Indexes into match.players in result-independent display order (see tools/catalog/sides.js). */
+export const sideIdx = (m) => sideIndexes(m.players, nameOf);
+export const orderedPlayers = (m) => orderedSides(m, nameOf);
 
 export function host(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
@@ -166,5 +170,5 @@ export function refHref(type, record) {
 export function labelOf(type, r) {
   if (type !== 'match') return r.name ?? r.title ?? r.id;
   const eventName = events.find((e) => e.id === r.event)?.name ?? r.event;
-  return `${nameOf(r.players?.[0])} vs ${nameOf(r.players?.[1])} · ${eventName}`;
+  return `${orderedPlayers(r).map(nameOf).join(' vs ')} · ${eventName}`;
 }

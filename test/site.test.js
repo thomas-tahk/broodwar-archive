@@ -302,15 +302,19 @@ test('build succeeds with an explicit empty catalog dir', () => {
 
 test('head tags never contain results (titles, meta, OG)', () => {
   build(FIXTURE);
-  const scores = cat.matches.filter((m) => m.score).flatMap((m) => [m.score, m.score.replace('-', '–')]);
-  const pages = ['', 'find', 'help-wanted', ...cat.events.map((e) => `events/${e.id}`), ...cat.matches.map((m) => `matches/${m.event}/${m.id}`), ...cat.players.map((p) => `players/${p.id}`), ...cat.maps.map((m) => `maps/${m.id}`)];
+  const itemTitles = new Map(cat.items.map((i) => [`items/${i.id}`, i.title]));
+  const pages = ['', 'find', 'help-wanted', ...cat.events.map((e) => `events/${e.id}`), ...cat.matches.map((m) => `matches/${m.event}/${m.id}`), ...cat.players.map((p) => `players/${p.id}`), ...cat.maps.map((m) => `maps/${m.id}`), ...cat.series.map((s) => `series/${s.id}`), ...itemTitles.keys()];
   const tagRe = /<title>([^<]*)<\/title>|<meta (?:name|property)="(?:description|og:[a-z:]*|twitter:[a-z:]*)" content="([^"]*)"/g;
+  const scoreRe = /(?<!parts? )(?<![\d.:\/-])\d{1,2}\s*[-–—]\s*\d{1,2}(?![\d.:\/-])/;
+  const wordRe = /\b(won|wins?|winners?|winning|beat|beats|lost|loss|loses|defeat\w*|champion\w*|victor\w*)\b/i;
   for (const p of pages) {
     const head = read(p).split('</head>')[0];
     const tags = [...head.matchAll(tagRe)].map((t) => t[1] ?? t[2]).join('\n');
     assert.ok(tags.length > 0, `no head tags on ${p}`);
-    assert.doesNotMatch(tags, /\bwon\b|\bwins?\b|\bwinner\b|\bdefeat|\bbeat\b|\bloss\b/i, `result words in head of ${p}`);
-    for (const sc of scores) assert.ok(!tags.includes(sc), `score ${sc} in head of ${p}`);
+    // An item's own title is catalog text ("Part 1-2 of an interview"), not a result: exempt it from the score check only.
+    const scoreText = itemTitles.has(p) ? tags.replaceAll(esc(itemTitles.get(p)), '') : tags;
+    assert.doesNotMatch(tags, wordRe, `result words in head of ${p}`);
+    assert.doesNotMatch(scoreText, scoreRe, `score-like text in head of ${p}`);
     for (const f of cat.featured) if (f.blurb) assert.ok(!tags.includes(f.blurb), `blurb in head of ${p}`);
   }
 });

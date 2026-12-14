@@ -9,6 +9,11 @@ const base = (process.env.SITE_URL || 'http://localhost:4321/broodwar-archive/')
 const out = process.env.OUT || path.join(os.tmpdir(), 'bw-results-screens');
 const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
 const WIN_YELLOW = 'rgb(255, 225, 77)';
+const TEXT_RES = [
+  /(?<!parts? )(?<![\d.:\/-])\d{1,2}\s*[-–—]\s*\d{1,2}(?![\d.:\/-])/i, // N-N score, any dash; "parts 1-2" (video parts) is not a score
+  /\b(won|wins?|winners?|winning|beat|beats|defeated|lost|loss|champion\w*|victor\w*)\b/i,
+  /\bResult:/,
+];
 const hrefs = (page, sel) => page.locator(sel).evaluateAll((as) => as.map((a) => a.href));
 
 async function firstLink(page, hub, pattern) {
@@ -32,20 +37,52 @@ async function pickPages(page) {
 
 // Everything a reader could see that shows a result.
 function leaks(page) {
-  return page.evaluate((yellow) => {
+  return page.evaluate(({ yellow, res }) => {
     const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
     const found = [];
     for (const el of document.querySelectorAll('main .win, main .res')) {
       if (!seen(el)) continue;
       if (!el.matches('.win') || getComputedStyle(el).color === yellow) found.push(`${el.className}: ${el.textContent.trim().slice(0, 30)}`);
     }
-    const text = document.querySelector('main').innerText;
-    for (const re of [/(?<![\d.-])\d{1,2}\s*–\s*\d{1,2}(?![\d.-])/, /\bwon by\b/i, /\bWin\b/, /\bLoss\b/, /\bResult:/, /\bWinner:/]) {
-      const m = text.match(re);
-      if (m) found.push(`text: ${m[0]}`);
+    // "Footage lost" is a copy grade and "date, winner or score" names a missing field; neither is a result.
+    const text = document.querySelector('main').innerText.replace(/footage lost/gi, '').replace(/winner or score/gi, '');
+    for (const [src, flags] of res) {
+      const m = text.match(new RegExp(src, flags));
+      if (m) found.push(`text: ...${text.slice(Math.max(0, m.index - 25), m.index + m[0].length + 10).replace(/\s+/g, ' ')}`);
     }
     return found;
-  }, WIN_YELLOW);
+  }, { yellow: WIN_YELLOW, res: TEXT_RES.map((r) => [r.source, r.flags]) });
+}
+
+// Every built page of the real catalog (dist/), hidden state: no visible result text.
+function builtPages() {
+  const dist = path.join(__dirname, '..', '..', 'dist');
+  const found = [];
+  (function walk(d) {
+    for (const f of fs.readdirSync(d)) {
+      const full = path.join(d, f);
+      if (fs.statSync(full).isDirectory()) walk(full);
+      else if (f === 'index.html') found.push(path.relative(dist, d));
+    }
+  })(dist);
+  return found.sort();
+}
+
+async function scanEveryPage(page, name) {
+  const paths = builtPages();
+  if (paths.length < 20) fail(`${name} only ${paths.length} built pages found`);
+  for (const p of paths) {
+    await page.goto(`${base}${p ? `${p}/` : ''}`);
+    if (p === 'find') {
+      await page.waitForSelector('#ui:not([hidden])', { timeout: 15000 }).catch(() => {});
+      await page.fill('#q', 'BoxeR');
+      await page.waitForSelector('#results li', { timeout: 10000 }).catch(() => {});
+    }
+    await page.evaluate(() => document.querySelectorAll('.season .panel[hidden]').forEach((x) => x.removeAttribute('hidden')));
+    const l = await leaks(page);
+    if (l.length) fail(`${name} /${p} leaks while hidden: ${l.join(' | ')}`);
+  }
+  console.log(name, 'scanned', paths.length, 'pages');
 }
 
 async function checkHidden(page, key, name, toggle) {
@@ -94,6 +131,8 @@ async function shoot(page, w, tag) {
       await checkHidden(page, key, name, toggle);
       if (key === 'match') await shoot(page, w, `hidden-${name}`);
     }
+
+    await scanEveryPage(page, name);
 
     await page.goto(pages.match);
     await toggle.click();

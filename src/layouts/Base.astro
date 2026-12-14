@@ -47,7 +47,7 @@ const links = [['', 'Home', 'home'], ['events/', 'Events', 'events'], ['players/
       <nav class="nav" aria-label="Main">
         {links.map(([p, label, key]) => <a href={href(p)} aria-current={nav === key ? 'page' : undefined}>{label}</a>)}
       </nav>
-      <button type="button" class="rtoggle js-only" id="rtoggle" aria-pressed="false">Hide results</button>
+      <button type="button" class="rtoggle js-only" id="rtoggle" aria-pressed="false">Hide results<span class="on" aria-hidden="true">ON</span></button>
     </header>
     <script is:inline>
       (function () {

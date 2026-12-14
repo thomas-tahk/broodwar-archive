@@ -1,10 +1,11 @@
 ---
 // Broadcast-style hero for one match: lower-third, both players, big score. Winner is shown openly.
 import Race from './Race.astro';
-import { maps, playerOf, hasPlayer, sideRace, scoreText, stageOf, ymd, href } from '../lib/catalog.js';
+import { maps, playerOf, hasPlayer, sideRace, scoreText, sideIdx, stageOf, ymd, href } from '../lib/catalog.js';
 
 const { match, watch = false } = Astro.props;
-const sides = match.players.map(playerOf);
+const order = sideIdx(match);
+const sides = order.map((i) => playerOf(match.players[i]));
 const mapLine = match.games.map((g) => {
   const name = g.map ? maps.get(g.map)?.name ?? g.map : 'Map unknown';
   return g.races?.[0] && g.races?.[1] ? `${name} (${g.races[0]}v${g.races[1]})` : name;
@@ -18,7 +19,7 @@ const mapLine = match.games.map((g) => {
         {i === 1 && <div class="sc"><span class="res"><span class="sr">Score </span>{scoreText(match)}</span><span class="nores">vs</span></div>}
         <div class={`pl ${match.winner && match.winner === p.id ? 'win' : ''}`}>
           {hasPlayer(p.id) ? <a class="plink" href={href(`players/${p.id}/`)}>{p.name ?? 'Unknown'}</a> : (p.name ?? 'Unknown')}{match.winner && match.winner === p.id && <span class="sr res"> (winner)</span>}
-          <small>{p.hangul ?? 'Hangul unknown'} · <Race race={sideRace(match, i)} /></small>
+          <small>{p.hangul ?? 'Hangul unknown'} · <Race race={sideRace(match, order[i])} /></small>
         </div>
       </>
     ))}

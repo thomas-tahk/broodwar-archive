@@ -8,7 +8,7 @@ import Player from '../../../components/Player.astro';
 import Race from '../../../components/Race.astro';
 import ItemList from '../../../components/ItemList.astro';
 import Sources from '../../../components/Sources.astro';
-import { allMatches, events, maps, playerOf, hasPlayer, host, href, embedOf, COPY_KINDS, nameOf, stageOf, nextMatchOf } from '../../../lib/catalog.js';
+import { allMatches, events, maps, playerOf, hasPlayer, host, href, embedOf, COPY_KINDS, nameOf, stageOf, nextMatchOf, sideIdx, orderedPlayers } from '../../../lib/catalog.js';
 import { missingItems } from '../../../lib/help.js';
 import { bestGrade } from '../../../../tools/catalog/grades.js';
 
@@ -17,9 +17,10 @@ export function getStaticPaths() {
 }
 const { match } = Astro.props;
 const event = events.find((e) => e.id === match.event);
-const sides = match.players.map(playerOf);
+const order = sideIdx(match);
+const sides = order.map((i) => playerOf(match.players[i]));
 const [a, b] = sides;
-const raceOf = (g, i) => g.races?.[i] ?? null;
+const raceOf = (g, i) => g.races?.[order[i]] ?? null;
 const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : 'Unknown');
 const mapVersion = (g) => (g.map ? maps.get(g.map)?.version ?? null : null);
 const winnerName = (g) => (g.winner ? playerOf(g.winner).name ?? 'Unknown' : 'Unknown');
@@ -58,7 +59,7 @@ const refSources = [
                 ? <a class="un-game" href={`#game-${nextGame.set}`}>Game {nextGame.set} · {mapName(nextGame)}</a>
                 : <span class="un-end">That was the last game of this match.</span>}
               {nextMatch
-                ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}>Next match: {nextMatch.players.map((id) => nameOf(id)).join(' vs ')} · {stageOf(nextMatch)}</a>
+                ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}>Next match: <span class="res">{orderedPlayers(nextMatch).map((id) => nameOf(id)).join(' vs ')} · </span>{stageOf(nextMatch)}</a>
                 : <><span class="un-end">Last match in {event?.name ?? match.event}.</span> <a class="un-match" href={href(`events/${match.event}/`)}>Back to {event?.name ?? match.event}</a></>}
             </nav>
             {copies.length > 0 && (
