@@ -26,7 +26,7 @@ export function describePage(pathname, baseUrl, title) {
     items: `${title}: a related item from the Brood War Archive, linked to the events, players and matches it covers.`,
     find: 'Search the archive by player, map or event to find a game and its best copy.',
     'help-wanted': 'Games with no copy or only a poor one, and how to help fill the gaps.',
-    about: 'What the Brood War Archive is, why it keeps its own copies of matches, and how to help.',
+    about: 'What the Brood War Archive is, why it will keep its own copies of matches, and how to help.',
     'how-grades-work': 'What the quality grades mean (Original, Re-encode, Degraded, Damaged, Footage lost) and how the best copy of a game is chosen.',
   };
   return bySection[section] ?? SITE_DESCRIPTION;

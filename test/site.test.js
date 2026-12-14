@@ -80,16 +80,18 @@ test('fixture catalog renders everything it knows', async (t) => {
 
   await t.test('grades page lists every grade the code defines, with counts from the catalog', () => {
     const html = read('how-grades-work');
-    for (const w of ['Original', 'Re-encode', 'Degraded', 'Damaged', 'Footage lost']) has(html, w);
     const games = cat.matches.flatMap((m) => m.games ?? []);
-    const ungraded = games.filter((g) => !bestGrade(g)).length;
-    const list = html.match(/<ul class="gradelist">[\s\S]*?<\/ul>/)?.[0] ?? '';
     const n = (c) => `${c} ${c === 1 ? 'game' : 'games'}`;
-    for (const l of Object.keys(GRADE_WORDS)) {
+    const list = html.match(/<ul class="gradelist">[\s\S]*?<\/ul>/)?.[0] ?? '';
+    const rows = list.split('<li>').slice(1);
+    assert.equal(rows.length, Object.keys(GRADE_WORDS).length + 1, 'one row per grade plus not graded');
+    Object.entries(GRADE_WORDS).forEach(([l, word], i) => {
       const count = games.filter((g) => bestGrade(g) === l).length;
-      assert.ok(new RegExp(`data-grade="${l}"[\\s\\S]*?Best copy of ${n(count)} now`).test(list), `gradelist: ${l} with ${n(count)}`);
-    }
-    has(list, `${n(ungraded)} now`);
+      has(rows[i], `data-grade="${l}"`);
+      has(rows[i], word);
+      has(rows[i], l === 'X' ? `>${n(count)}<` : `>Best copy of ${n(count)} now<`);
+    });
+    has(rows.at(-1), `>${n(games.filter((g) => !bestGrade(g)).length)} now<`);
   });
 
   await t.test('home is a front door: league menu, featured, timeline, latest', () => {

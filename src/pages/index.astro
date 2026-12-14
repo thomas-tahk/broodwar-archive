@@ -14,13 +14,15 @@ const latest = latestAdditions();
 ---
 <Base title="Home" nav="home">
   <section class="front" aria-labelledby="front-h">
+    <div class="front-main">
     <h1 id="front-h">The Brood War broadcast archive</h1>
-    <p class="lede">Professional StarCraft: Brood War broadcasts — every game we can find, where to watch it, and how good each copy is.</p>
-    <form class="front-search" action={href('find/')} method="get" role="search">
-      <label class="kicker" for="front-q">Search the archive</label>
-      <input class="fsel qbox" id="front-q" name="q" type="search" autocomplete="off" placeholder="Player, event, map or title" />
-      <button type="submit" class="btn">Search</button>
-    </form>
+      <p class="lede">Every pro StarCraft game we can find, where to watch it, and how good each copy is.</p>
+      <form class="front-search" action={href('find/')} method="get" role="search">
+        <label class="kicker" for="front-q">Search the archive</label>
+        <input class="fsel qbox" id="front-q" name="q" type="search" autocomplete="off" placeholder="Player, event, map or title" />
+        <button type="submit" class="btn">Search</button>
+      </form>
+    </div>
     <dl class="coverage" aria-label="Coverage">
       <div class="lead"><dt><a href={href('how-grades-work/')}>Games with a good copy</a></dt><dd>{goodCopy}</dd></div>
       {stats.map(([label, n]) => <div><dt>{label}</dt><dd>{n}</dd></div>)}

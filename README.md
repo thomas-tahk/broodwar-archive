@@ -2,7 +2,7 @@
 
 A public, community catalog of every surviving copy of televised Korean StarCraft: Brood War broadcasts. Each copy is graded for quality, and the gaps (matches with no good copy) are made visible.
 
-**Policy: the archive keeps its own copy of everything it catalogs**, so a game stays watchable even if the original source disappears. Copies are stored privately first, and served from the archive when no official copy is live. File hosting is coming (milestone 4) and is not live yet: today the site links to and embeds copies hosted elsewhere, and maintainers ingest files.
+**Policy: the archive keeps its own copy of everything it catalogs**, so a game stays watchable even if the original source disappears. The plan is to store every file privately first, and to serve a copy from the archive when no official copy is online. File hosting is not live yet (it is planned for milestone 4): today the site links to and embeds copies hosted elsewhere.
 
 First event: **2001 SKY OSL**.
 

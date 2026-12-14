@@ -14,12 +14,12 @@ const n = (c) => `${c} ${c === 1 ? 'game' : 'games'}`;
       {GRADE_LETTERS.map((l) => (
         <li>
           <span class="grade" data-grade={l}>{GRADE_WORDS[l]}<small aria-label={`grade ${l}`}>{l}</small></span>
-          <span>{GRADE_MEANINGS[l]} <span class="meta">Best copy of {n(cov.byGrade[l])} now.</span></span>
+          <span>{GRADE_MEANINGS[l]}<span class="meta count">{l === 'X' ? n(cov.byGrade[l]) : `Best copy of ${n(cov.byGrade[l])} now`}</span></span>
         </li>
       ))}
       <li>
         <span class="grade" data-grade="none">Not graded</span>
-        <span>No copy is known, or a copy exists but nobody has graded it yet. <span class="meta">{n(cov.ungraded)} now.</span></span>
+        <span>No copy is known, or a copy exists but nobody has graded it yet.<span class="meta count">{n(cov.ungraded)} now</span></span>
       </li>
     </ul>
     <h2>Gaps</h2>
