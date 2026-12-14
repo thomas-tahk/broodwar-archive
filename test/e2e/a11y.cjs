@@ -37,7 +37,16 @@ async function crawl(page) {
   const players = await hrefs(page, '.rows a[href*="/players/"]');
   await page.goto(`${base}maps/`);
   const maps = await hrefs(page, '.rows a[href*="/maps/"]');
-  return { events, matches: [...new Set(matches.map((u) => u.split('#')[0]))], players, maps };
+  const extra = {};
+  for (const [key, index, sel] of [['series', 'events/', 'a[href*="/series/"]'], ['items', '', 'a[href*="/items/"]'], ['help', 'help-wanted/', 'a[href*="/help-wanted/"]']]) {
+    const found = new Set();
+    for (const from of [`${base}${index}`, ...events.slice(0, 40), ...matches.slice(0, 40)]) { await page.goto(from); for (const u of await hrefs(page, sel)) found.add(u.split('#')[0]); }
+    extra[key] = [...found].filter((u) => !u.endsWith(`/${key === 'help' ? 'help-wanted' : key}/`));
+  }
+  // Year pages exist only for years capped on the home page (none in the real catalog); the paging suite builds them.
+  await page.goto(base);
+  extra.years = (await hrefs(page, 'a[href*="/years/"]')).filter((u) => !u.endsWith('/years/'));
+  return { ...extra, events, matches: [...new Set(matches.map((u) => u.split('#')[0]))], players, maps };
 }
 
 async function noStagger(page, w) {
@@ -68,6 +77,9 @@ async function gapVsLegend(page, w, events) {
     for (const h of help) {
       cells++;
       const hb = await h.boundingBox();
+      if (hb.height < 44) fail(`${w}: "Add a copy" is ${Math.round(hb.height)} px tall on ${e}`);
+      const cb = await h.evaluate((n) => n.previousElementSibling.getBoundingClientRect().toJSON());
+      if (Math.abs(hb.y - (cb.y + cb.height)) > 2) fail(`${w}: "Add a copy" is not attached to its cell on ${e} (gap ${Math.round(hb.y - cb.y - cb.height)} px)`);
       for (const o of others) { const ob = await o.boundingBox(); if (ob && intersects(hb, ob)) fail(`${w}: "Add a copy" overlaps ${await o.evaluate((n) => n.className)} on ${e}`); }
     }
   }
@@ -100,7 +112,7 @@ async function casing(page, w, urls) {
 }
 
 async function noUnknownAndKorean(page, w, urls) {
-  const pages = [base, `${base}events/`, `${base}players/`, `${base}maps/`, `${base}help-wanted/`, ...urls.events, ...urls.players, ...urls.maps, ...urls.matches];
+  const pages = [base, `${base}events/`, `${base}players/`, `${base}maps/`, `${base}help-wanted/`, ...urls.events, ...urls.players, ...urls.maps, ...urls.matches, ...urls.series, ...urls.years, ...urls.items, ...urls.help, ...urls.years];
   let hangulNodes = 0;
   for (const url of pages) {
     await page.goto(url);
@@ -128,6 +140,8 @@ async function noUnknownAndKorean(page, w, urls) {
 async function skipLink(page, w, urls) {
   for (const url of [base, `${base}players/`, urls.matches[0]]) {
     await page.goto(url);
+    const idle = await page.locator('a.skip').evaluate((a) => a.getBoundingClientRect().bottom);
+    if (idle > 0) fail(`${w}: skip link is visible before focus on ${url} (bottom ${idle})`);
     await page.keyboard.press('Tab');
     const first = await page.evaluate(() => ({ cls: document.activeElement.className, text: document.activeElement.textContent.trim(), top: document.activeElement.getBoundingClientRect().top }));
     if (first.cls !== 'skip' || !/skip to main/i.test(first.text)) fail(`${w}: first Tab on ${url} reached "${first.text}" not the skip link`);
@@ -152,7 +166,14 @@ async function measureControl(page, selector) {
   }, bgOf.toString());
 }
 
-async function contrast(page, w) {
+async function ctlBorder(page, w, selector, label) {
+  const m = await page.locator(selector).first().evaluate((el) => { const cs = getComputedStyle(el); const w = cs.borderTopWidth; return { border: cs.borderTopColor, bw: w, page: getComputedStyle(document.body).backgroundColor }; });
+  const r = ratio(over(rgb(m.border), rgb(m.page)), rgb(m.page));
+  console.log(w, label, 'border', r.toFixed(2));
+  if (r < UI_CONTRAST) fail(`${w}: ${label} border ${r.toFixed(2)} < ${UI_CONTRAST}`);
+}
+
+async function contrast(page, w, urls) {
   const targets = [[base, '#front-q', 'home search box'], [`${base}events/`, '.filters select', 'events filter select'], [`${base}find/`, '#q', 'find search box']];
   for (const [url, sel, label] of targets) {
     await page.goto(url);
@@ -173,12 +194,42 @@ async function contrast(page, w) {
   const border = ratio(over(rgb(chip.border), rgb(chip.page)), rgb(chip.page));
   console.log(w, 'find filter chip border', border.toFixed(2));
   if (border < UI_CONTRAST) fail(`${w}: filter chip border ${border.toFixed(2)} < ${UI_CONTRAST}`);
+  await page.click('.chips button');
+  await page.waitForSelector('.mx button');
+  await ctlBorder(page, w, '.mx button:not([aria-pressed="true"])', 'find matchup filter button');
   await page.screenshot({ path: `${out}/filters-find-${w}.png` });
+  await page.goto(urls.matches.find((u) => /sky-osl\/final/.test(u)) ?? urls.matches[0]);
+  await ctlBorder(page, w, '.gs button:not([aria-pressed="true"])', 'game switcher button');
   await page.goto(`${base}events/`);
   await page.screenshot({ path: `${out}/filters-events-${w}.png` });
   await page.goto(base);
   await page.focus('#front-q');
   await page.screenshot({ path: `${out}/input-focused-${w}.png`, clip: { x: 0, y: 200, width: w, height: 260 } });
+}
+
+// Copy details: no "—" rows; the "Open on" link's accessible name starts with its visible text (WCAG 2.5.3).
+async function copyDetailsAndLabels(page, w, urls) {
+  let links = 0;
+  for (const url of urls.matches) {
+    await page.goto(url);
+    const bad = await page.$$eval('.copy dd', (dds) => dds.filter((d) => d.textContent.trim() === '\u2014').length);
+    if (bad) fail(`${w}: ${url} has ${bad} copy-detail rows showing an empty dash`);
+    const labels = await page.$$eval('a.watch', (as) => as.map((a) => ({ text: a.textContent.replace(/[\u2197\s]+$/, '').trim(), name: a.getAttribute('aria-label') || '' })));
+    for (const l of labels) { links++; if (!l.name.toLowerCase().startsWith(l.text.toLowerCase())) fail(`${w}: ${url} link "${l.text}" has accessible name "${l.name}"`); }
+  }
+  console.log(w, 'open links label-in-name checked', links);
+  if (links === 0) fail(`${w}: no a.watch links to check`);
+}
+
+// No empty <p class="meta">, and no row info that starts with a stray space.
+async function emptyBits(page, w, urls) {
+  for (const url of [...urls.events, `${base}events/`]) {
+    await page.goto(url);
+    const empty = await page.$$eval('p.meta', (ps) => ps.filter((p) => !p.textContent.trim()).length);
+    if (empty) fail(`${w}: ${url} renders ${empty} empty p.meta`);
+    const lead = await page.$$eval('.row .info', (is) => is.filter((i) => /^\s/.test(i.textContent)).length);
+    if (lead) fail(`${w}: ${url} has ${lead} row info starting with a space`);
+  }
 }
 
 async function drive(browser, viewport, urls) {
@@ -194,7 +245,9 @@ async function drive(browser, viewport, urls) {
   await casing(page, w, urls);
   await noUnknownAndKorean(page, w, urls);
   await skipLink(page, w, urls);
-  await contrast(page, w);
+  await contrast(page, w, urls);
+  await copyDetailsAndLabels(page, w, urls);
+  await emptyBits(page, w, urls);
   if (errors.length) fail(`${w}: console errors ${errors.join(' | ')}`);
   await page.close();
 }
@@ -205,7 +258,7 @@ async function drive(browser, viewport, urls) {
   const probe = await browser.newPage();
   const urls = await crawl(probe);
   await probe.close();
-  console.log('crawled', urls.events.length, 'events', urls.matches.length, 'matches', urls.players.length, 'players', urls.maps.length, 'maps');
+  console.log('crawled', urls.series.length, 'series', urls.years.length, 'years', urls.items.length, 'items', urls.help.length, 'help-wanted events,', urls.events.length, 'events', urls.matches.length, 'matches', urls.players.length, 'players', urls.maps.length, 'maps');
   for (const v of VIEWS) await drive(browser, v, urls);
   await browser.close();
   console.log(process.exitCode ? 'a11y FAILED' : 'a11y ok', out);

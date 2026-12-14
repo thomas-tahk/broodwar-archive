@@ -1,5 +1,5 @@
 // Issue #33 follow-ups #31, on the player fixture catalog at 375 and 1440 px: SITE_URL, OUT optional.
-//   an external-only game offers exactly one "open on site" action | YouTube hosts read "YouTube" (m.youtube.com included).
+//   a single-copy game shows no copy picker | an external-only game offers exactly one "open on site" action | YouTube hosts read "YouTube" (m.youtube.com included).
 // Fixture match fixture-player/states: game 1 = www.youtube.com + m.youtube.com copies, game 3 = external-only.
 const { chromium } = require('playwright');
 const fs = require('node:fs');
@@ -21,6 +21,8 @@ async function externalAction(page, w) {
   const openers = await visibleOpeners(page, 3);
   console.log(w, 'game 3 visible actions to the external copy:', JSON.stringify(openers));
   if (openers.length !== 1) fail(`${w}: external-only game shows ${openers.length} open actions: ${JSON.stringify(openers)}`);
+  // One copy only: the copy picker ([hidden], but .cp is display:flex) must not show a lone "Fan upload" pill.
+  if (await page.locator(`${game(3)} .cp`).isVisible()) fail(`${w}: game 3 shows a copy picker for a single copy: ${JSON.stringify(await page.locator(`${game(3)} .cp`).innerText())}`);
   if (!(await page.locator(`${game(3)} .ext a[href="${EXTERNAL}"]`).isVisible())) fail(`${w}: the one action is not the panel button`);
   await page.screenshot({ path: `${out}/external-single-action-${w}.png`, fullPage: true });
 }

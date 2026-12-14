@@ -215,5 +215,5 @@ export function refHref(type, record) {
 export function labelOf(type, r) {
   if (type !== 'match') return r.name ?? r.title ?? r.id;
   const eventName = events.find((e) => e.id === r.event)?.name ?? r.event;
-  return `${orderedPlayers(r).map(nameOf).join(' vs ')} · ${eventName}`;
+  return `${orderedPlayers(r).map(shownName).join(' vs ')} · ${eventName}`;
 }

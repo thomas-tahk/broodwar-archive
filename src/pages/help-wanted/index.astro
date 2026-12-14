@@ -29,13 +29,13 @@ const noun = (records) => {
         <li data-event={event.id}>
           {records.length > 0 ? (
             <a class="row" href={href(`help-wanted/${event.id}/`)}>
-              <span class="when">{event.tier} · {event.year || 'Year unknown'}</span>
+              <span class="when">{event.tier} · {event.year || 'Undated'}</span>
               <span class="sb plain">{event.name}</span>
               <span class="info">{noun(records)}</span>
             </a>
           ) : (
             <a class="row" href={href(`events/${event.id}/`)}>
-              <span class="when">{event.tier} · {event.year || 'Year unknown'}</span>
+              <span class="when">{event.tier} · {event.year || 'Undated'}</span>
               <span class="sb plain">{event.name}</span>
               <span class="info"><span class="done">Complete</span></span>
             </a>

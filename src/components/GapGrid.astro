@@ -45,7 +45,7 @@ const addMatchUrl = formUrl(REPO_URL, 'addmatch', { recordId: event.id });
         <li>
           <a class="gcell" href={c.url} data-set={c.set} data-grade={c.grade ?? 'none'} data-gap={String(c.gap)}>
             <span class="who">{c.who} · {c.game}</span>
-            <span class="mono mute">{c.stage}</span>
+            <span class="mono mute stage">{c.stage}</span>
             <GradeBadge grade={c.grade} none={c.none} />
             {c.gap && <span class="gaptag">GAP</span>}
           </a>
