@@ -43,7 +43,8 @@ import { href } from '../../lib/catalog.js';
       <div><button type="button" class="ghost" id="clear">Clear filters</button></div>
 
       <h2>Results</h2>
-      <p id="count" role="status" class="meta"></p>
+      <p id="count" class="meta"></p>
+      <p id="announce" class="sr" role="status"></p>
       <p id="waiting" class="state" role="status" hidden>No match yet. Still loading more years.</p>
       <p id="none" class="state" hidden>Nothing matches. Clear a filter or shorten the search.</p>
       <ul class="rows" id="results"></ul>
@@ -64,7 +65,8 @@ import { href } from '../../lib/catalog.js';
     const GRADE_FACET = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost', none: 'No copy / not graded' };
     const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     let search, labels, selection = {}, shown = PAGE, last;
-    let records = [], loaded = new Set(), manifest, pending = 0, firstKey = '';
+    let records = [], loaded = new Set(), manifest, pending = 0, firstKey = '', failedYears = 0;
+    const BATCH_MS = 300;
 
     function el(tag, props = {}, ...kids) {
       const n = Object.assign(document.createElement(tag), props);
@@ -140,16 +142,17 @@ import { href } from '../../lib/catalog.js';
         ...opts.map(([id, name]) => el('option', { value: id, textContent: `${name} (${counts.player[id] ?? 0})`, selected: id === current })));
     }
 
-    // Redrawing replaces the buttons; put keyboard focus back on the same control.
+    // Redrawing replaces the buttons and rows; put keyboard focus back on the same control (rows by href).
     const focusKey = () => {
       const a = document.activeElement;
+      if (a?.matches?.('a.row')) return `#results a.row[href="${CSS.escape(a.getAttribute('href'))}"]`;
       if (a?.dataset?.cell) return `[data-cell="${a.dataset.cell}"]`;
       return a?.dataset?.facet ? `[data-facet="${a.dataset.facet}"][data-value="${a.dataset.value}"]` : a?.id ? `#${a.id}` : null; };
 
     function draw() {
       const key = focusKey();
       render();
-      if (key) document.querySelector(key)?.focus();
+      if (key) document.querySelector(key)?.focus({ preventScroll: true });
     }
 
     function loadingNote() {
@@ -157,11 +160,18 @@ import { href } from '../../lib/catalog.js';
       return `. Showing ${firstKey} first, loading ${pending} more ${pending === 1 ? 'year' : 'years'}; the list will fill in and re-order`;
     }
 
+    // Screen readers hear the count once loading is over, then on each change; never the interim counts.
+    function announce(text) {
+      if (pending > 0 || $('announce').textContent === text) return;
+      $('announce').textContent = text;
+    }
+
     function render() {
       const q = $('q').value;
       const { results, counts } = (last = search(q, selection));
       const noun = results.length === 1 ? 'result' : 'results';
       $('count').textContent = `${results.length} ${noun}${loadingNote()}`;
+      announce(`${results.length} ${noun}`);
       fillMatrix(counts);
       fillChips('kind', counts, (k) => (k === 'game' ? 'Games' : cap(k)));
       fillChips('year', counts, (y) => y);
@@ -170,6 +180,7 @@ import { href } from '../../lib/catalog.js';
       fillChips('map', counts, (m) => labels.map[m] ?? m);
       fillChips('grade', counts, (g) => GRADE_FACET[g] ?? g);
       fillPlayers(counts);
+      $('none').textContent = failedYears ? 'No match in the years that loaded. Clear a filter or shorten the search.' : 'Nothing matches. Clear a filter or shorten the search.';
       $('none').hidden = results.length !== 0 || pending > 0;
       $('waiting').hidden = results.length !== 0 || pending === 0;
       $('results').replaceChildren(...results.slice(0, shown).map((r) => (r.kind === 'game' ? gameRow(r) : itemRow(r))));
@@ -206,16 +217,34 @@ import { href } from '../../lib/catalog.js';
     };
     const fail = (text) => { $('failed').querySelector('p').textContent = text; $('failed').hidden = false; };
 
-    // Fetch one shard and apply it at once; resolves to true when it landed.
-    async function loadShard(key) {
-      if (loaded.has(key)) return true;
+    // Sorted merge of two byKindDateId-ordered lists (the shard is sorted first; the catalog so far already is).
+    function mergeSorted(a, b) {
+      const out = [];
+      let i = 0, j = 0;
+      while (i < a.length && j < b.length) out.push(byKindDateId(a[i], b[j]) <= 0 ? a[i++] : b[j++]);
+      return out.concat(a.slice(i), b.slice(j));
+    }
+
+    // Shards that arrived since the last rebuild; one merge, one createSearch, one draw per batch.
+    let arrived = [], flushTimer = 0;
+    function absorb() {
+      clearTimeout(flushTimer); flushTimer = 0;
+      if (!arrived.length) return;
+      const batch = arrived.flat().sort(byKindDateId);
+      arrived = [];
+      records = mergeSorted(records, batch);
+      search = createSearch(records);
+    }
+    const flush = () => { absorb(); draw(); };
+
+    // Fetch one shard into the arrival buffer; resolves to the list, or null when it failed.
+    async function fetchShard(key) {
       try {
         const list = await getJson(`${root.dataset.shards}${key}.json`);
         loaded.add(key);
-        records = records.concat(list).sort(byKindDateId);
-        search = createSearch(records);
-        return true;
-      } catch { return false; }
+        arrived.push(list);
+        return list;
+      } catch { return null; }
     }
 
     async function loadRest() {
@@ -223,15 +252,17 @@ import { href } from '../../lib/catalog.js';
       pending = rest.length;
       draw();
       const landed = await Promise.all(rest.map(async (k) => {
-        const ok = await loadShard(k);
+        const list = await fetchShard(k);
         pending -= 1;
-        if (ok) draw();
-        return ok;
+        if (pending === 0) return list;
+        if (list && !flushTimer) flushTimer = setTimeout(flush, BATCH_MS);
+        return list;
       }));
-      const failed = landed.filter((ok) => !ok).length;
-      if (failed) fail(`${failed} ${failed === 1 ? 'year' : 'years'} of the catalog could not be loaded, so results may be incomplete. This is not an empty result.`);
-      else selection = pruneSelection(selection, knownValues());
+      failedYears = landed.filter((l) => !l).length;
+      if (failedYears) fail(`${failedYears} ${failedYears === 1 ? 'year' : 'years'} of the catalog could not be loaded, so results may be incomplete. This is not an empty result.`);
       pending = 0;
+      absorb();
+      if (!failedYears) selection = pruneSelection(selection, knownValues());
       draw();
     }
 
@@ -254,7 +285,8 @@ import { href } from '../../lib/catalog.js';
         manifest ??= await getJson(root.dataset.manifest);
         if (manifest.shards.length === 0) { $('loading').hidden = true; $('empty').hidden = false; return; }
         firstKey = firstShardKey(manifest.shards.map((s) => s.key), start.selection.year);
-        if (!(await loadShard(firstKey))) throw new Error('shard');
+        if (!(await fetchShard(firstKey))) throw new Error('shard');
+        absorb();
       } catch {
         $('loading').hidden = true;
         fail('The catalog list could not be loaded, so nothing can be searched right now. This is not an empty result.');
