@@ -334,7 +334,7 @@ async function drive(browser, viewport, urls) {
   await noUnknownAndKorean(page, w, urls);
   await skipLink(page, w, urls);
   await findWording(page, w);
-  await findLayout(page, w);
+  await findLayout(page, w).catch((e) => fail(`${w}: Find layout check could not run: ${String(e).split("\n")[0]}`));
   await findFocusAndMore(page, w);
   await koreanGap(page, w, urls);
   await contrast(page, w, urls);
