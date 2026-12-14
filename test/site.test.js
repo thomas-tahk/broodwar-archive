@@ -70,10 +70,10 @@ test('fixture catalog renders everything it knows', async (t) => {
   });
 
   await t.test('about and grades pages exist with title, description and canonical', () => {
-    for (const [p, title] of [['about', 'About'], ['how-grades-work', 'How grades work']]) {
+    for (const [p, title, desc] of [['about', 'About', 'What the Brood War Archive is'], ['how-grades-work', 'How grades work', 'What the quality grades mean']]) {
       const html = read(p);
       has(html, `<title>${title} · Brood War Archive</title>`);
-      assert.match(html, /<meta name="description" content="[^"]{20,}"/);
+      has(html, `<meta name="description" content="${desc}`);
       has(html, `<link rel="canonical" href="https://thomas-tahk.github.io${BASE}${p}/"`);
     }
   });

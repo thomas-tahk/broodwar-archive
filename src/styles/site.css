@@ -273,7 +273,7 @@ label.grp{display:block}
   .coverage .lead dd{font-size:5rem;color:var(--accent2)}
   .coverage .lead dt{font-size:1.15rem}
 }
-.prose{max-width:42rem}
+.prose{max-width:42rem;margin-inline:auto}
 .prose h2{margin:1.6rem 0 .4rem;line-height:1.1}
 .prose a{color:var(--win);font-weight:600}
 .gradelist{list-style:none;margin:0;padding:0}
