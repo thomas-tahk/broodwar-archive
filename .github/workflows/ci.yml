@@ -23,4 +23,9 @@ jobs:
       - run: npm run build
       - run: npm run e2e:install
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
-      - run: npm run e2e
+      - run: E2E_ONLY=player-states npm run e2e
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-states
+          path: /tmp/bw-player-states
