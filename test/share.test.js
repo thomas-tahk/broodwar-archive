@@ -52,7 +52,8 @@ test('every built page has title, description, OG and Twitter tags; canonical + 
       assert.equal(meta(html, 'robots'), 'noindex', '404: noindex');
       continue;
     }
-    assert.ok(canonical?.startsWith(ORIGIN + BASE), `${rel}: canonical`);
+    const own = rel === 'index.html' ? '' : rel.replace(/(^|\/)index\.html$/, '$1');
+    assert.equal(canonical, ORIGIN + BASE + own, `${rel}: canonical is the page's own URL`);
     assert.equal(meta(html, 'og:url'), canonical, `${rel}: og:url = canonical`);
   }
 });

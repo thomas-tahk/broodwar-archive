@@ -122,10 +122,10 @@ const refSources = [
       return found;
     }
     pickers.forEach(function (b) { b.addEventListener('click', function () { select(b.dataset.game); history.replaceState(null, '', '#game-' + b.dataset.game); }); });
-    function fromHash() {
+    function fromHash(e) {
       var hash = location.hash;
       var set = (hash.match(/^#game-(\d+)$/) || [])[1];
-      if (hash && !set) return;
+      if (e && e.type === 'hashchange' && hash && !set) return;
       var found = select(set || games[0].dataset.game);
       if (set && found) document.querySelector('section.game:not([hidden])').scrollIntoView();
     }
