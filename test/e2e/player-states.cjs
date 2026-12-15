@@ -43,7 +43,7 @@ async function drive(browser, w, h) {
         rows.push([sib.tagName + '.' + sib.className, Math.round(r.top + scrollY), Math.round(r.height), getComputedStyle(sib).fontFamily.slice(0,40), (sib.innerText||'').slice(0,60)]);
       }
     }
-    return { scrollY, fonts: [...document.fonts].map(f => f.family + ':' + f.status), rows };
+    return { cw: document.documentElement.clientWidth, iw: innerWidth, scrollY, fonts: [...document.fonts].map(f => f.family + ':' + f.status), rows };
   })));
   if (w === 375 && top > 520) fail(`${w}: player starts at y=${Math.round(top)}`);
 
