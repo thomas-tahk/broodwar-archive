@@ -50,6 +50,7 @@ async function overflow(page, label, width) {
     await page.waitForSelector('#ui:not([hidden]) .frow');
     await page.waitForFunction(() => !/loading \d+ more/.test(document.getElementById('count').textContent)); // all year shards in
     const total = await page.locator('.frow').count();
+    await page.evaluate(() => { document.getElementById('filters').open = true; }); // phones: facets are behind the Filters disclosure
     await page.click('#f-league button[data-value="osl"]');
     await page.click('#f-year button[data-value="2001"]');
     const shownLeague = Number(await page.getAttribute('#f-league button[data-value="osl"]', 'data-count'));
@@ -65,6 +66,7 @@ async function overflow(page, label, width) {
     await page.goto(page.url());
     await page.waitForSelector('#ui:not([hidden]) .frow');
     console.log(name, 'shared link reload', await page.textContent('#count'));
+    if (name === '375') await page.click('#filters > summary'); // real tap on the phone disclosure
     await page.click('#clear');
     for (const sel of ['#f-map button:not([disabled])', '.mx button[data-value="PT"]']) {
       const chip = page.locator(sel).first();

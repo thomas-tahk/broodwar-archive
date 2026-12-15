@@ -23,6 +23,8 @@ import { href } from '../../lib/catalog.js';
       <label class="grp" for="q">Search</label>
       <input class="fsel qbox" id="q" type="search" autocomplete="off" placeholder="Player, event, map or title" />
 
+      <details class="findfilt" id="filters">
+      <summary id="filters-sum">Filters</summary>
       <div class="grp">Race vs race</div>
       <div class="mx" id="f-matchup" role="group" aria-label="Race vs race"></div>
       <p class="meta">Tap a square to filter; tap again to clear. Mirror squares (like TvP and PvT) are the same matchup. Games with unknown races never match.</p>
@@ -42,6 +44,7 @@ import { href } from '../../lib/catalog.js';
       <div class="grp"><label for="f-player">Player</label></div>
       <select class="fsel" id="f-player"></select>
       <div><button type="button" class="ghost" id="clear">Clear filters</button></div>
+      </details>
       </div>
 
       <div class="findresults">
@@ -90,7 +93,8 @@ import { href } from '../../lib/catalog.js';
       const win = r.winner;
       const side = (name, rc, idx, left) => {
         const won = win && win === r.players[idx];
-        return el('span', { className: won ? 'win' : '' }, ...(left ? [race(rc), ' ', name] : [name, ' ', race(rc)]));
+        const nm = el('span', { className: 'nm', textContent: name, title: name });
+        return el('span', { className: won ? 'win' : '' }, ...(left ? [race(rc), ' ', nm] : [nm, ' ', race(rc)]));
       };
       return el('li', { className: 'frow' }, el('a', { className: 'row', href: root.dataset.base + r.url },
         el('span', { className: 'when' }, (r.date ? r.date.replaceAll('-', '.') : 'Undated'), el('br'), `${r.stage ?? 'Other'} · G${r.set}`),
@@ -102,7 +106,7 @@ import { href } from '../../lib/catalog.js';
     function itemRow(r) {
       return el('li', { className: 'frow' }, el('a', { className: 'row', href: root.dataset.base + r.url },
         el('span', { className: 'when', textContent: `${kindLabel(r.kind)} · ${r.date ? r.date.replaceAll('-', '.') : 'Undated'}` }),
-        el('span', { className: 'sb', textContent: r.title }),
+        el('span', { className: 'sb plain', textContent: r.title }),
         el('span', { className: 'info', textContent: [r.eventName, r.mapName].filter(Boolean).join(' · ') || 'Item page with the original link' })));
     }
 
@@ -191,6 +195,8 @@ import { href } from '../../lib/catalog.js';
       fillChips('map', counts, (m) => labels.map[m] ?? m);
       fillChips('grade', counts, (g) => GRADE_FACET[g] ?? g);
       fillPlayers(counts);
+      const active = Object.values(selection).reduce((n, list) => n + list.length, 0);
+      $('filters-sum').textContent = active ? `Filters (${active})` : 'Filters';
       $('none').textContent = failedYears ? 'No match in the years that loaded. Clear a filter or shorten the search.' : 'Nothing matches. Clear a filter or shorten the search.';
       $('none').hidden = results.length !== 0 || pending > 0;
       $('waiting').hidden = results.length !== 0 || pending === 0;
@@ -208,7 +214,16 @@ import { href } from '../../lib/catalog.js';
       draw();
     }
 
+    // Phones: facets sit behind the native <details> so results start on the first screen. Desktop: the sidebar is always open.
+    function keepOpenOnDesktop() {
+      const wide = matchMedia('(min-width: 1000px)');
+      const sync = () => { if (wide.matches) $('filters').open = true; };
+      wide.addEventListener('change', sync);
+      sync();
+    }
+
     function wire() {
+      keepOpenOnDesktop();
       $('ui').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-facet]');
         if (b) toggle(b.dataset.facet, b.dataset.value);

@@ -26,6 +26,8 @@ const lum = ([r, g, b]) => [r, g, b].map((v) => { const c = v / 255; return c <=
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const over = (fg, bg) => { const a = fg[3] ?? 1; return [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a)); };
 const hrefs = (page, sel) => page.$$eval(sel, (as) => [...new Set(as.map((a) => a.href))]);
+// Find's facets sit behind a native disclosure on phones; checks that need them on screen open it (findFilters drives the real click).
+const openFilters = (page) => page.evaluate(() => { const d = document.getElementById('filters'); if (d) d.open = true; });
 const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 async function crawl(page) {
@@ -127,9 +129,47 @@ const danglingDots = (page) => page.$$eval('main a, main li, main p, main small,
   .map((e) => e.textContent.replace(/\s+/g, ' ').trim())
   .filter((t) => /^\u00b7|\u00b7$/.test(t)));
 
+// Issue #38. Source notes use plain words, "Language: en" is spelt out, Sources bullets stay with the first line of a wrapped
+// URL, and "Up next" never sits beside "Last match in" when another game follows. `polishSeen` proves each case was met.
+const newPolishSeen = () => ({ fieldLabel: 0, language: 0, upnextGame: 0, upnextMatch: 0, wrapped: 0 });
+async function polishProblems(page, seen) {
+  const out = [];
+  const lis = await page.$$eval('.sources li', (items) => items.map((li) => {
+    const a = li.querySelector('a');
+    const rects = a ? [...a.getClientRects()] : [];
+    const lineH = parseFloat(getComputedStyle(li).lineHeight);
+    const box = a ? a.getBoundingClientRect() : null;
+    return {
+      text: li.textContent.trim().slice(0, 40), field: li.firstChild?.nodeType === 3 && /^[^:]+:/.test(li.textContent),
+      wrapped: !!box && box.height > lineH * 1.6,
+      // the link's first line box must be a single line, level with the top of the li (where the bullet is drawn)
+      firstLineH: rects[0]?.height, firstGap: rects[0] ? rects[0].top - li.getBoundingClientRect().top : 0, lineH,
+    };
+  }));
+  for (const li of lis) {
+    if (li.field) { seen.fieldLabel++; if (/^[a-z_]+:/.test(li.text)) out.push(`Sources shows the raw key in "${li.text}"`); }
+    if (li.wrapped) seen.wrapped++;
+    // (a field row starts with its label, so the link may legitimately start on the next line)
+    if (!li.field && (li.firstLineH > li.lineH * 1.6 || li.firstGap > li.lineH)) out.push(`Sources bullet is not level with the first line of "${li.text}" (first line box ${Math.round(li.firstLineH)} px tall, ${Math.round(li.firstGap)} px below the li top)`);
+  }
+  const meta = await page.$$eval('main .meta', (ps) => ps.map((p) => p.textContent).filter((t) => /Language:/.test(t)));
+  for (const t of meta) { seen.language++; if (/Language:\s*[a-z]{2}\b/.test(t)) out.push(`shows the language code in "${t.trim()}"`); }
+  for (const t of await page.$$eval('nav.upnext', (ns) => ns.filter((n) => n.querySelector('.un-game')).map((n) => n.textContent))) {
+    seen.upnextGame++;
+    if (/Last match in/.test(t)) out.push(`Up next offers another game but also says "Last match in": ${t.replace(/\s+/g, ' ').trim()}`);
+  }
+  for (const m of await page.$$eval('nav.upnext a.un-match', (as) => as.filter((a) => /Next match/.test(a.textContent)).map((a) => ({ text: a.innerText, kids: a.children.length, wrapped: /^Next match:/.test(a.firstElementChild?.textContent ?? ''), lefts: [...(a.firstElementChild?.getClientRects() ?? [])].map((r) => r.left) })))) {
+    seen.upnextMatch++;
+    if (!/^Next match: \S/.test(m.text.replace(/\s+/g, ' '))) out.push(`"Next match" link lost the space after its label: "${m.text.replace(/\s+/g, ' ')}"`);
+    if (m.kids !== 1 || !m.wrapped || Math.max(...m.lefts) - Math.min(...m.lefts) > 2) out.push(`"Next match" link is split into columns: "${m.text.replace(/\s+/g, ' ')}"`);
+  }
+  return out;
+}
+
 async function noUnknownAndKorean(page, w, urls) {
   const pages = [base, `${base}events/`, `${base}players/`, `${base}maps/`, `${base}help-wanted/`, ...urls.events, ...urls.players, ...urls.maps, ...urls.matches, ...urls.series, ...urls.years, ...urls.items, ...urls.help];
   let hangulNodes = 0;
+  const polishSeen = newPolishSeen();
   for (const url of pages) {
     await page.goto(url);
     const text = await page.locator('main').innerText();
@@ -137,6 +177,7 @@ async function noUnknownAndKorean(page, w, urls) {
     if (hit) fail(`${w}: ${url} prints "${hit[0].replace(/\s+/g, ' ')}"`);
     for (const problem of stray(text)) fail(`${w}: ${url} ${problem}`);
     for (const t of await danglingDots(page)) fail(`${w}: ${url} has a dangling separator in "${t}"`);
+    for (const problem of await polishProblems(page, polishSeen)) fail(`${w}: ${url} ${problem}`);
     const bad = await page.evaluate(() => {
       const re = /[ᄀ-ᇿ㄰-㆏가-힯]/;
       const found = []; let n = 0;
@@ -151,6 +192,8 @@ async function noUnknownAndKorean(page, w, urls) {
     hangulNodes += bad.n;
     if (bad.found.length) fail(`${w}: ${url} Hangul without lang=ko: ${bad.found.join(', ')}`);
   }
+  console.log(w, 'polish cases met', JSON.stringify(polishSeen));
+  if (Object.entries(polishSeen).some(([k, n]) => n === 0 && (k !== 'wrapped' || w <= 375))) fail(`${w}: a #38 case was never met: ${JSON.stringify(polishSeen)}`);
   console.log(w, 'pages scanned', pages.length, 'Hangul text nodes', hangulNodes);
   if (hangulNodes === 0) fail(`${w}: found no Hangul to check`);
 }
@@ -160,6 +203,7 @@ async function noUnknownAndKorean(page, w, urls) {
 async function findWording(page, w) {
   await page.goto(`${base}find/`);
   await page.waitForSelector('#results .frow');
+  await openFilters(page);
   const text = await page.locator('#results').innerText();
   const hit = text.match(UNKNOWN_AS_DATA) || text.match(/Date unknown|Stage unknown|Race unknown|Map unknown/i);
   if (hit) fail(`${w}: find rows print "${hit[0]}"`);
@@ -189,19 +233,8 @@ async function findLayout(page, w) {
     if (g.firstTop >= g.innerH) fail(`${w}: first Find result starts at y=${Math.round(g.firstTop)}, below the fold (${g.innerH})`);
     if (g.resultsX < g.filtersRight) fail(`${w}: Find results are not beside the filters (results x ${Math.round(g.resultsX)} < filters right ${Math.round(g.filtersRight)})`);
   }
-  // Every row stays readable: no player name under the "vs" box or spilling out of its side, no scoreboard or item title squeezed into a sliver.
-  const rows = await page.$$eval('#results .row .sb', (sbs) => sbs.map((sb) => {
-    const box = sb.querySelector(':scope > b');
-    const sides = [...sb.querySelectorAll(':scope > span')];
-    const vs = box && box.getBoundingClientRect();
-    const hit = vs ? sides.filter((s) => { const r = s.getBoundingClientRect(); return r.right > vs.left + 1 && r.left < vs.right - 1; }).length : 0;
-    const spill = sides.filter((s) => s.scrollWidth > s.clientWidth + 1).length;
-    return { text: sb.textContent.trim().slice(0, 40), hit, spill, width: sb.getBoundingClientRect().width };
-  }));
-  for (const r of rows) {
-    if (r.hit || r.spill) fail(`${w}: Find row "${r.text}" has a name under the vs box or overflowing its side`);
-    if (w >= 1000 && r.width < 400) fail(`${w}: Find row "${r.text}" scoreboard is only ${Math.round(r.width)}px wide (squeezed)`);
-  }
+  await findRowsReadable(page, w);
+  await openFilters(page);
   for (const [sel, label] of [['.chips button[aria-pressed="false"]:not([disabled]) .cnt', 'count'], ['.chips button[aria-pressed="true"] .cnt', 'count of a selected chip']]) {
     if (label !== 'count') await page.click('#f-year button:not([disabled])');
     const m = await page.locator(sel).first().evaluate((el) => {
@@ -224,6 +257,91 @@ async function findFocusAndMore(page, w) {
   const ring = await page.$eval('#results-h', (h) => { h.focus(); const cs = getComputedStyle(h); return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor }; });
   console.log(w, 'results heading focus ring', JSON.stringify(ring));
   if (ring.style === 'auto' || ring.width !== '3px') fail(`${w}: Results heading focus ring is the browser default: ${JSON.stringify(ring)}`);
+}
+
+// Find at phone width (#38): facets collapse behind a native "Filters (n)" disclosure so results start on the first screen;
+// at desktop the sidebar stays open. Opening it and picking a chip still works and keeps the count line honest.
+async function findFilters(page, w) {
+  await page.goto(`${base}find/?year=2001&kind=game`);
+  await page.waitForSelector('#results .frow');
+  const g = await page.evaluate(() => {
+    const d = document.querySelector('#ui details.findfilt');
+    const sum = d?.querySelector(':scope > summary');
+    return { has: !!d, open: d?.open, summary: sum?.textContent.trim(), sumH: sum && sum.getBoundingClientRect().height, sumShown: sum && getComputedStyle(sum).display !== 'none', firstTop: document.querySelector('#results .row').getBoundingClientRect().top, innerH: innerHeight };
+  });
+  console.log(w, 'find filters', JSON.stringify(g));
+  if (!g.has) return fail(`${w}: Find has no details.findfilt disclosure`);
+  if (w >= 1000) {
+    if (!g.open) fail(`${w}: Find filters are collapsed on desktop`);
+    if (g.sumShown) fail(`${w}: Find "Filters" summary is shown beside the open desktop sidebar`);
+    return;
+  }
+  if (g.open) fail(`${w}: Find filters start open on a phone`);
+  if (!/^Filters \(2\)$/.test(g.summary)) fail(`${w}: summary reads "${g.summary}", want "Filters (2)" for year+type`);
+  if (g.sumH < 44) fail(`${w}: Filters summary is ${Math.round(g.sumH)} px tall (needs 44)`);
+  if (g.firstTop >= g.innerH) fail(`${w}: first Find result starts at y=${Math.round(g.firstTop)}, below the first screen (${g.innerH})`);
+  await page.click('#ui details.findfilt > summary');
+  const before = await page.textContent('#count');
+  await page.click('#f-kind button[aria-pressed=true]');
+  await page.waitForFunction((b) => document.getElementById('count').textContent !== b, before);
+  const after = await page.$eval('#ui details.findfilt > summary', (s) => s.textContent.trim());
+  if (after !== 'Filters (1)') fail(`${w}: after clearing the type the summary reads "${after}"`);
+  if (!(await page.evaluate(() => document.activeElement?.dataset?.facet === 'kind'))) fail(`${w}: focus left the type chip after toggling it inside Filters`);
+}
+
+// Every Find row stays readable: a player name keeps clear of the "vs" box (>= 4px) and never spills out of its side;
+// an item title uses the scoreboard's full width instead of one grid column; the scoreboard is never a sliver on desktop.
+async function findRowsReadable(page, w) {
+  const rows = await page.$$eval('#results .row .sb', (sbs) => sbs.map((sb) => {
+    const box = sb.querySelector(':scope > b');
+    const sides = [...sb.querySelectorAll(':scope > span')];
+    const vs = box && box.getBoundingClientRect();
+    const near = vs ? sides.filter((s) => { const r = s.getBoundingClientRect(); return r.right > vs.left - 4 && r.left < vs.right + 4; }).length : 0;
+    const spill = sides.filter((s) => s.scrollWidth > s.clientWidth + 1).length;
+    const width = sb.getBoundingClientRect().width;
+    let squeezedTitle = false;
+    if (!box && sb.firstChild?.nodeType === 3) {
+      const r = document.createRange(); r.selectNodeContents(sb);
+      squeezedTitle = r.getClientRects().length > 1 && r.getBoundingClientRect().width < width * 0.75;
+    }
+    return { text: sb.textContent.trim().slice(0, 40), near, spill, width, squeezedTitle };
+  }));
+  for (const r of rows) {
+    if (r.near || r.spill) fail(`${w}: Find row "${r.text}" has a name touching the vs box or overflowing its side`);
+    if (r.squeezedTitle) fail(`${w}: Find item row "${r.text}" title wraps in a narrow column instead of the full row`);
+    if (w >= 1000 && r.width < 400) fail(`${w}: Find row "${r.text}" scoreboard is only ${Math.round(r.width)}px wide (squeezed)`);
+  }
+}
+
+// The race matrix (#38 retry): the Find sidebar must not pick up the events-page grid. The matrix fills its column and no
+// header, count or word inside it breaks across lines mid-word.
+async function findMatrix(browser, width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  await page.goto(`${base}find/`);
+  await page.waitForSelector('#results .frow');
+  await openFilters(page);
+  const m = await page.evaluate(() => {
+    const mx = document.querySelector('.mx');
+    const cap = parseFloat(getComputedStyle(mx).maxWidth) || Infinity; // the matrix is deliberately capped at 34rem
+    const column = Math.min(document.querySelector('.findfilters').getBoundingClientRect().width, cap);
+    const broken = [];
+    for (const cell of mx.querySelectorAll(':scope > div, button')) {
+      const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (t.parentElement.closest('.sr')) continue;
+        for (const word of t.nodeValue.matchAll(/\S+/g)) {
+          const r = document.createRange(); r.setStart(t, word.index); r.setEnd(t, word.index + word[0].length);
+          if (r.getClientRects().length > 1) broken.push(word[0]);
+        }
+      }
+    }
+    return { mx: mx.getBoundingClientRect().width, column, broken };
+  });
+  console.log(width, 'find matrix', JSON.stringify(m));
+  if (m.mx < m.column * 0.9) fail(`${width}: race matrix is ${Math.round(m.mx)} px in a ${Math.round(m.column)} px filter column (needs 90%)`);
+  if (m.broken.length) fail(`${width}: race matrix words broken across lines: ${m.broken.join(', ')}`);
+  await findRowsReadable(page, width);
+  await page.close();
 }
 
 // The Korean line under a scoreboard name keeps a gap from the name's underline.
@@ -290,7 +408,8 @@ async function contrast(page, w, urls) {
     if (ph !== null && ph < TEXT_CONTRAST) fail(`${w}: ${label} placeholder ${ph.toFixed(2)} < ${TEXT_CONTRAST}`);
   }
   await page.goto(`${base}find/`);
-  await page.waitForSelector('#ui:not([hidden]) .chips button');
+  await page.waitForSelector('#ui:not([hidden]) .chips button', { state: 'attached' });
+  await openFilters(page);
   const chip = await measureControl(page, '.chips button[aria-pressed="false"]');
   const border = ratio(over(rgb(chip.border), rgb(chip.page)), rgb(chip.page));
   console.log(w, 'find filter chip border', border.toFixed(2));
@@ -349,6 +468,7 @@ async function drive(browser, viewport, urls) {
   await findWording(page, w);
   await findLayout(page, w).catch((e) => fail(`${w}: Find layout check could not run: ${String(e).split("\n")[0]}`));
   await findFocusAndMore(page, w);
+  await findFilters(page, w);
   await koreanGap(page, w, urls);
   await contrast(page, w, urls);
   await copyDetailsAndLabels(page, w, urls);
@@ -365,6 +485,7 @@ async function drive(browser, viewport, urls) {
   await probe.close();
   console.log('crawled', urls.series.length, 'series', urls.years.length, 'years', urls.items.length, 'items', urls.help.length, 'help-wanted events,', urls.events.length, 'events', urls.matches.length, 'matches', urls.players.length, 'players', urls.maps.length, 'maps');
   for (const v of VIEWS) await drive(browser, v, urls);
+  for (const width of [375, 900, 1440]) await findMatrix(browser, width);
   await browser.close();
   console.log(process.exitCode ? 'a11y FAILED' : 'a11y ok', out);
 })();

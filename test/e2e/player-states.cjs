@@ -43,7 +43,7 @@ async function drive(browser, w, h) {
   await page.click(`${game(1)} .cp button:nth-child(2)`);
   const whole = await page.getAttribute(`${game(1)} iframe`, 'src');
   if (!/embed\/BBBBBBBBBBB/.test(whole) || /start=/.test(whole)) fail(`${w}: whole-upload copy wrong: ${whole}`);
-  await expectText(page, `${w} up next (game 1)`, `${game(1)} .upnext`, /Up next.*Game 2 · Map Two.*Last match in Fixture Player States 2003\..*Back to Fixture Player States 2003/);
+  await expectText(page, `${w} up next (game 1)`, `${game(1)} .upnext`, /^Up next\s*Game 2 · Map Two$/i);
   if (await page.locator(`${game(1)} .upnext a.un-game[href="#game-2"]`).count() !== 1) fail(`${w}: up next link to game 2 missing`);
   await shot('state-youtube');
 
@@ -71,7 +71,7 @@ async function drive(browser, w, h) {
   await shot('state-none');
   await open(page, 5);
   await expectText(page, `${w} game 5 lost`, `${game(5)} .ply`, /Footage lost.*No known recording of game 5 survives\./);
-  await expectText(page, `${w} up next (last game)`, `${game(5)} .upnext`, /That was the last game of this match/);
+  await expectText(page, `${w} up next (last game)`, `${game(5)} .upnext`, /That was the last game of this match.*Last match in Fixture Player States 2003\..*Back to Fixture Player States 2003/);
   await shot('state-lost');
 
   // Results are shown by default, in identifiable elements (#29 will hide these).

@@ -1,4 +1,5 @@
 ---
+import { sourceFieldLabel } from '../lib/kinds.js';
 const { sources = [], fieldSources = null, heading = null } = Astro.props;
 const fields = Object.entries(fieldSources ?? {});
 ---
@@ -8,6 +9,6 @@ const fields = Object.entries(fieldSources ?? {});
     <li><a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a>{s.note && <span class="mute res"> — {s.note}</span>}</li>
   ))}
   {fields.map(([field, url]) => (
-    <li><span class="mono">{field}</span>: <a href={url} target="_blank" rel="noopener noreferrer">{url}</a></li>
+    <li>{sourceFieldLabel(field)}: <a href={url} target="_blank" rel="noopener noreferrer">{url}</a></li>
   ))}
 </ul>

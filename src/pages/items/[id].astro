@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Sources from '../../components/Sources.astro';
+import { languageLabel } from '../../lib/kinds.js';
 import { items, resolveRef, labelOf, refHref, siteName, href, ymd, dotted, kindLabel } from '../../lib/catalog.js';
 
 export function getStaticPaths() {
@@ -18,7 +19,7 @@ const groups = GROUPS.map(([key, label]) => ({ label, refs: (item.links?.[key] ?
   <p class="crumbs"><a href={href('')}>&larr; Home</a></p>
   <p class="kicker">Item // {kindLabel(item.kind)}</p>
   <h1>{item.title}</h1>
-  <p class="meta">{dotted(kindLabel(item.kind), ymd(item.date))}{item.language && <> · Language: {item.language}</>}</p>
+  <p class="meta">{dotted(kindLabel(item.kind), ymd(item.date))}{item.language && <> · Language: {languageLabel(item.language)}</>}</p>
   {groups.map((g) => (
     <>
       <h2>{g.label}</h2>
