@@ -18,7 +18,7 @@ const match = (event, id, over = {}) => ({
   id, event, fullId: `${event}/${id}`, completeness: 'complete', date: '2000-01-01', winner: 'a', score: '1-0', games: [game(1)], ...over,
 });
 
-test('helpRows sorts big before mid before small, then year, then id', () => {
+test('helpRecords sorts big before mid before small, then year, then id', () => {
   const events = [ev('small-99', 'small', 1999), ev('big-02', 'big', 2002), ev('mid-01', 'mid', 2001), ev('big-01', 'big', 2001)];
   const rows = helpRecords(events, []);
   assert.deepEqual(rows.map((r) => r.recordId), ['big-01', 'big-02', 'mid-01', 'small-99']);

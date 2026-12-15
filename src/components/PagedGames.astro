@@ -5,7 +5,7 @@ import GameList from './GameList.astro';
 import ItemList from './ItemList.astro';
 import PagedSection from './PagedSection.astro';
 import Sources from './Sources.astro';
-import { flattenGroups, regroup } from '../lib/catalog.js';
+import { regroup } from '../lib/catalog.js';
 import { PAGE_SIZE } from '../lib/paging.js';
 
 const { page, base, subject, kind, focus = null, empty } = Astro.props;
