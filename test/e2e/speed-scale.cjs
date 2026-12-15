@@ -1,12 +1,12 @@
 // Find on the pageable synthetic catalog (hundreds of results per year): a row focused while shards load must
 // not drop focus to <body> when later shards push it past the first 100 rendered rows. SITE_URL optional.
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 
 const base = (process.env.SITE_URL || 'http://localhost:4321/broodwar-archive/').replace(/\/?$/, '/');
 const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch();
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   let release, first = null;

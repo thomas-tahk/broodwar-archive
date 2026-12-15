@@ -1,6 +1,6 @@
 // e2e: paging on a player page and on help-wanted, driven with real clicks at 375 and 1440 wide.
 // Run through `npm run e2e` (it builds a pageable catalog and sets SITE_URL). Screenshots go to OUT (default: a temp folder).
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -131,7 +131,7 @@ async function everyMatchReachableFromHome() {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   await everyMatchReachableFromHome();
-  const browser = await chromium.launch();
+  const browser = await launch();
   try {
     for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
       const page = await browser.newPage({ viewport: { width: w, height: h } });

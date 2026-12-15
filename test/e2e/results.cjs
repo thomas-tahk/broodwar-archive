@@ -1,6 +1,6 @@
 // e2e for the "Hide results" toggle on home, event, match, player, map, series, find at 375 and 1440.
 // Real catalog (SITE_URL, OUT optional). Screenshots: header + match page in both states.
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -104,7 +104,7 @@ async function shoot(page, w, tag) {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await launch();
   for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
     const page = await ctx.newPage();

@@ -1,7 +1,7 @@
 // Player states (player fixture catalog), at 375 and 1440: segment start on tap, archive.org copy,
 // external-only, no copy, lost, up next, results markup.
 //   SITE_URL, OUT optional. Fixture match fixture-player/states: games 1 YouTube+segment, 2 archive.org, 3 external, 4 none, 5 lost.
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -85,7 +85,7 @@ async function drive(browser, w, h) {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await launch();
   for (const [w, h] of [[375, 812], [1440, 900]]) await drive(browser, w, h);
   await browser.close();
   console.log(process.exitCode ? 'player-states FAILED' : 'player-states ok', out);

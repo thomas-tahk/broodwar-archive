@@ -1,7 +1,7 @@
 // Issue #33 retry: the gap grid's "not catalogued" placeholders keep their text at 375 and 1440 px (the mobile
 // compaction hides only the stage line, never these). Fixture catalog: fixture-league expects 6 games and has fewer.
 // SITE_URL, OUT optional.
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -12,7 +12,7 @@ const fail = (msg) => { console.log('FAIL', msg); process.exitCode = 1; };
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await launch();
   for (const [w, h] of [[375, 812], [1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     await page.goto(`${base}events/fixture-league/`);

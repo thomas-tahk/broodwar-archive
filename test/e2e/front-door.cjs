@@ -1,6 +1,6 @@
 // Front door on the real catalog: the statement, search box and coverage numbers sit above the fold at 375px;
 // searching "BoxeR" from home lands on Find with BoxeR results; every page type carries the four footer links. SITE_URL, OUT optional.
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const os = require('node:os');
 
 const base = (process.env.SITE_URL || 'http://localhost:4321/broodwar-archive/').replace(/\/?$/, '/');
@@ -93,7 +93,7 @@ async function footers(browser) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch();
   await aboveTheFold(browser);
   await searchFromHome(browser);
   await footers(browser);

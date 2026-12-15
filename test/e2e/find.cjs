@@ -1,6 +1,6 @@
 // Find on the real catalog: searching "BoxeR" returns results, clicking one opens that game; the winner
 // stays in an identifiable element; with background years held back, nothing says "Nothing matches". SITE_URL, OUT optional.
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const os = require('node:os');
 
 const base = (process.env.SITE_URL || 'http://localhost:4321/broodwar-archive/').replace(/\/?$/, '/');
@@ -30,7 +30,7 @@ async function heldBackYears(browser) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch();
   for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const errors = [];

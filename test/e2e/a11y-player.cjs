@@ -1,7 +1,7 @@
 // Issue #33 follow-ups #31, on the player fixture catalog at 375 and 1440 px: SITE_URL, OUT optional.
 //   a single-copy game shows no copy picker | an external-only game offers exactly one "open on site" action | YouTube hosts read "YouTube" (m.youtube.com included).
 // Fixture match fixture-player/states: game 1 = www.youtube.com + m.youtube.com copies, game 3 = external-only.
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -44,7 +44,7 @@ async function youtubeLabel(page, w) {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await launch();
   for (const [w, h] of [[375, 812], [1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const errors = [];

@@ -1,7 +1,7 @@
 // Manual e2e for /events/ + /series/ against the FIXTURE catalog:
 //   CATALOG_DIR=test/fixtures/catalog npm run build && npm run preview &
 //   node test/e2e/events.cjs   (SITE_URL, OUT optional)
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parse } = require('yaml');
@@ -28,7 +28,7 @@ async function noOverflow(page, label) {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await launch();
   for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const errors = [];

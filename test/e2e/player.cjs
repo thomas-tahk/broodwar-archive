@@ -1,7 +1,7 @@
 // Match page player (real catalog), at 375 and 1440: page weight before any tap, tap loads the chosen copy,
 // copy switch changes the source, leaving a game stops its video, no YouTube request before a tap.
 //   SITE_URL, OUT optional. Match under test: 2001-sky-osl/final (2 YouTube copies per game).
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parse } = require('yaml');
@@ -87,7 +87,7 @@ async function upNext(browser) {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await launch();
   for (const [w, h] of [[375, 812], [1440, 900]]) {
     await measureBeforeTap(browser, w, h);
     await drive(browser, w, h);

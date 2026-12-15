@@ -3,7 +3,7 @@
 //    no youtube/ytimg/googlevideo request before a tap, on every page type.
 //  - Find: a failed shard does not leave "Nothing matches" next to the alert; a focused result row keeps focus when
 //    a shard lands; the count live region changes once while loading.
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 
 const base = (process.env.SITE_URL || 'http://localhost:4321/broodwar-archive/').replace(/\/?$/, '/');
 const HOME_BUDGET = 300 * 1024;
@@ -127,7 +127,7 @@ async function liveRegionOnce(browser) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch();
   await pageWeightAndHosts(browser);
   await shardFailure(browser);
   await retryCountsOnce(browser);

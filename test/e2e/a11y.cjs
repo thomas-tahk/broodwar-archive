@@ -3,7 +3,7 @@
 //   player IDs keep their casing | no printed "Unknown" | Hangul carries lang=ko | skip link
 //   contrast of input text, placeholder and control borders computed from styles.
 // The external-action and YouTube-label checks need the player fixture: see a11y-player.cjs.
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -479,7 +479,7 @@ async function drive(browser, viewport, urls) {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await launch();
   const probe = await browser.newPage();
   const urls = await crawl(probe);
   await probe.close();

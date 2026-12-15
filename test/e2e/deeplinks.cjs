@@ -1,6 +1,6 @@
 // Deep links (the Player is a facade: the selected copy is the .ply's data-src until a tap mounts the iframe): a game-4 link from each source opens that game with its copy selected (real catalog).
 //   SITE_URL, OUT optional. Match under test: 2001-sky-osl/final (Bo5, 2 copies per game).
-const { chromium } = require('playwright');
+const { launch } = require('./browser.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parse } = require('yaml');
@@ -31,7 +31,7 @@ async function assertGame4(page, label, shot) {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await launch();
   for (const [name, w, h] of [['375', 375, 812], ['1440', 1440, 900]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const errors = [];

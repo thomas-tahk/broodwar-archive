@@ -1,7 +1,7 @@
 // Build (unless --no-build), serve dist/ under SITE_BASE, screenshot 6 pages at 375 and 1440, fail on console errors.
 //   node .claude/skills/verify/scripts/shoot.cjs [--out DIR] [--no-build]    (env SITE_BASE, default /broodwar-archive/)
 // Exit 0 only if every page loaded (HTTP 200), had 0 console/page errors, and did not overflow horizontally.
-const { chromium } = require('playwright');
+const { launch } = require('../../../../test/e2e/browser.cjs');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -56,7 +56,7 @@ async function shoot(browser, [width, height], pages) {
   fs.mkdirSync(out, { recursive: true });
   const server = await serve({ dir: path.join(root, 'dist'), base });
   const site = `http://127.0.0.1:${server.address().port}${base}`;
-  const browser = await chromium.launch();
+  const browser = await launch();
   let bad = 0;
   try {
     const scout = await browser.newPage();
