@@ -1,4 +1,4 @@
-import { sideIndexes } from '../catalog/sides.js';
+import { inDisplayOrder } from '../catalog/sides.js';
 import { bestGrade } from '../catalog/grades.js';
 import { itemYear } from '../catalog/itemYear.js';
 import { byKindDateId, shardKey } from '../../src/lib/search.js';
@@ -30,13 +30,13 @@ const leagueAka = (event, seriesById) => {
   return [s?.name, ...(s?.aliases ?? []), event.league].filter(Boolean);
 };
 
+/** `match` is already in display order (inDisplayOrder), so players and races are used as they come. */
 function gameRecord(match, game, ctx) {
   const event = ctx.events.get(match.event);
   const nameOfId = (id) => ctx.players.get(id)?.name ?? null;
-  const order = sideIndexes(match.players, nameOfId);
-  const players = order.map((i) => match.players[i]);
+  const { players } = match;
   const names = players.map(nameOfId);
-  const races = order.map((i) => game.races?.[i] ?? null);
+  const races = [game.races?.[0] ?? null, game.races?.[1] ?? null];
   return {
     id: `game:${match.event}/${match.id}#${game.set}`,
     kind: 'game',
@@ -110,7 +110,8 @@ export function shardRecords({ records, labels }) {
 export function buildRecords(catalog) {
   const ctx = { events: byId(catalog.events), players: byId(catalog.players), maps: byId(catalog.maps), series: byId(catalog.series ?? []) };
   ctx.resolve = (ref) => resolveIn(ctx, catalog, ref);
-  const games = catalog.matches.flatMap((m) => m.games.map((g) => gameRecord(m, g, ctx)));
+  const nameOfId = (id) => ctx.players.get(id)?.name ?? null;
+  const games = catalog.matches.map((m) => inDisplayOrder(m, nameOfId)).flatMap((m) => m.games.map((g) => gameRecord(m, g, ctx)));
   const items = (catalog.items ?? []).map((i) => itemRecord(i, ctx));
   const records = [...games, ...items].sort(byKindDateId);
   const labels = { player: {}, map: {}, league: {} };

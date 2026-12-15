@@ -25,3 +25,6 @@ export function showingText(one, many, current, size, total, { withTotal = true 
 
 /** URL path of page n under a base path that ends in "/": page 1 is the base itself, page 2 is "<base>2/". */
 export const pagePath = (base, n) => (n === 1 ? base : `${base}${n}/`);
+
+/** Document title of a paged page: the bare name on page 1, "<name> · page 2" after. `page` is Astro's paginate() page. */
+export const pageTitle = (name, page) => (page.currentPage > 1 ? `${name} · page ${page.currentPage}` : name);

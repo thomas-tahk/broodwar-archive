@@ -1,10 +1,10 @@
 ---
 // One record with gaps (an event or a match), once, with a prefilled issue-form button per kind of gap.
-import { href, shownName, orderedPlayers, dotted, stageOf, REPO_URL } from '../lib/catalog.js';
+import { href, shownName, dotted, stageOf, REPO_URL } from '../lib/catalog.js';
 import { formUrl, FORM_LABELS } from '../lib/help.js';
 
 const { record: r, eventName } = Astro.props;
-const players = r.isMatch ? orderedPlayers(r.rec).map(shownName).join(' vs ') : '';
+const players = r.isMatch ? r.rec.players.map(shownName).join(' vs ') : '';
 const label = r.isMatch ? (eventName ? dotted(players, stageOf(r.rec)) : players) : r.rec.name;
 const recordHref = href(r.isMatch ? `matches/${r.event}/${r.id}/` : `events/${r.id}/`);
 ---

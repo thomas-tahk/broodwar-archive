@@ -1,7 +1,7 @@
 ---
 // Games grouped by event. `focus` = player id (shows opponent + result for them) or null (map page: shows both players).
 import GradeBadge from './GradeBadge.astro';
-import { orderedPlayers, maps, shownName, hasPlayer, ymd, stageOf, href, dotted, NONE } from '../lib/catalog.js';
+import { maps, shownName, hasPlayer, ymd, stageOf, href, dotted, NONE } from '../lib/catalog.js';
 import { bestGrade } from '../../tools/catalog/grades.js';
 
 const { groups, focus = null } = Astro.props;
@@ -24,7 +24,7 @@ const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : null);
             <span class="gwho">
               {focus
                 ? <>vs {linkable(opp) ? <a href={href(`players/${opp}/`)}>{shownName(opp)}</a> : shownName(opp)}{mapName(game) && <> · {maps.has(game.map) ? <a href={href(`maps/${game.map}/`)}>{mapName(game)}</a> : mapName(game)}</>}</>
-                : <>{orderedPlayers(match).map((id, i) => <>{i === 1 && ' vs '}{linkable(id) ? <a href={href(`players/${id}/`)}>{shownName(id)}</a> : shownName(id)}</>)}</>}
+                : <>{match.players.map((id, i) => <>{i === 1 && ' vs '}{linkable(id) ? <a href={href(`players/${id}/`)}>{shownName(id)}</a> : shownName(id)}</>)}</>}
               {' · '}Game {game.set}
             </span>
             <span class="gend">

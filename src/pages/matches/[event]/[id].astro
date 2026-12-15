@@ -9,7 +9,7 @@ import Player from '../../../components/Player.astro';
 import Race from '../../../components/Race.astro';
 import ItemList from '../../../components/ItemList.astro';
 import Sources from '../../../components/Sources.astro';
-import { allMatches, events, maps, playerOf, hasPlayer, href, embedOf, siteName, COPY_KINDS, shownName, NONE, stageOf, nextMatchOf, sideIdx, winnerScore, orderedPlayers } from '../../../lib/catalog.js';
+import { allMatches, events, maps, playerOf, hasPlayer, href, embedOf, siteName, COPY_KINDS, shownName, NONE, stageOf, nextMatchOf, winnerScore } from '../../../lib/catalog.js';
 import { missingItems } from '../../../lib/help.js';
 import { bestGrade } from '../../../../tools/catalog/grades.js';
 
@@ -18,10 +18,8 @@ export function getStaticPaths() {
 }
 const { match } = Astro.props;
 const event = events.find((e) => e.id === match.event);
-const order = sideIdx(match);
-const sides = order.map((i) => playerOf(match.players[i]));
+const sides = match.players.map(playerOf);
 const [a, b] = sides;
-const raceOf = (g, i) => g.races?.[order[i]] ?? null;
 const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : NONE);
 const mapVersion = (g) => (g.map ? maps.get(g.map)?.version ?? null : null);
 const winnerName = (g) => (g.winner ? playerOf(g.winner).name ?? NONE : NONE);
@@ -52,7 +50,7 @@ const refSources = [
               <h3>Game {g.set}</h3>
               <span class="mono">Map: {g.map && maps.has(g.map) ? <a href={href(`maps/${g.map}/`)}>{mapName(g)}</a> : mapName(g)}{mapVersion(g) && ` (${mapVersion(g)})`}</span>
               <span class="mono res winner">Winner: {winnerName(g)}</span>
-              <span class="mono">{sides.map((_, ri) => <Race race={raceOf(g, ri)} />)}</span>
+              <span class="mono">{[0, 1].map((ri) => <Race race={g.races?.[ri] ?? null} />)}</span>
               <GradeBadge grade={bestGrade(g)} none={copies.length === 0} />
             </header>
             <nav class="upnext" aria-label={`After game ${g.set}`}>
@@ -61,7 +59,7 @@ const refSources = [
                 ? <a class="un-game" href={`#game-${nextGame.set}`}>Game {nextGame.set} · {mapName(nextGame)}</a>
                 : <span class="un-end">That was the last game of this match.</span>}
               {nextMatch
-                ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}><span>Next match: <span class="res">{orderedPlayers(nextMatch).map((id) => shownName(id)).join(' vs ')} · </span>{stageOf(nextMatch)}</span></a>
+                ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}><span>Next match: <span class="res">{nextMatch.players.map((id) => shownName(id)).join(' vs ')} · </span>{stageOf(nextMatch)}</span></a>
                 : nextGame ? null : <><span class="un-end">Last match in {event?.name ?? match.event}.</span> <a class="un-match" href={href(`events/${match.event}/`)}>Back to {event?.name ?? match.event}</a></>}
             </nav>
             {copies.length > 0 && (
@@ -94,7 +92,7 @@ const refSources = [
         {match.games.map((g, i) => (
           <button type="button" data-game={g.set} aria-pressed={i === 0 ? 'true' : 'false'}>
             <span class="cn">Game {g.set} · {mapName(g)}</span>
-            <small>{raceOf(g, 0) ?? '?'} v {raceOf(g, 1) ?? '?'}<span class="res"> · won by <span class="winner">{winnerName(g)}</span></span></small>
+            <small>{g.races?.[0] ?? '?'} v {g.races?.[1] ?? '?'}<span class="res"> · won by <span class="winner">{winnerName(g)}</span></span></small>
           </button>
         ))}
       </div>

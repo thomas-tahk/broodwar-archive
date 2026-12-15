@@ -1,12 +1,9 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import GameList from '../../../components/GameList.astro';
-import ItemList from '../../../components/ItemList.astro';
-import Pager from '../../../components/Pager.astro';
+import PagedGames from '../../../components/PagedGames.astro';
 import Race from '../../../components/Race.astro';
-import Sources from '../../../components/Sources.astro';
-import { allPlayers, gamesOfPlayer, flattenGroups, regroup, href } from '../../../lib/catalog.js';
-import { PAGE_SIZE, showingText } from '../../../lib/paging.js';
+import { allPlayers, gamesOfPlayer, flattenGroups, href } from '../../../lib/catalog.js';
+import { PAGE_SIZE, pageTitle } from '../../../lib/paging.js';
 
 // Games are paged (page 1 = /players/<id>/, page 2 = /players/<id>/2/ ...), newest event first.
 export function getStaticPaths({ paginate }) {
@@ -14,24 +11,13 @@ export function getStaticPaths({ paginate }) {
     paginate(flattenGroups(gamesOfPlayer(player.id)), { params: { id: player.id }, props: { player }, pageSize: PAGE_SIZE.games }));
 }
 const { player, page } = Astro.props;
-const groups = regroup(page.data);
 const base = href(`players/${player.id}/`);
 const name = player.name ?? player.id;
 ---
-<Base title={page.currentPage > 1 ? `${name} · page ${page.currentPage}` : name} nav="players">
+<Base title={pageTitle(name, page)} nav="players">
   <p class="crumbs"><a href={href('players/')}>&larr; All players</a></p>
   <p class="kicker">Player</p>
   <h1 class="pn">{name}</h1>
   <p class="meta">{player.hangul && <><span lang="ko">{player.hangul}</span> · </>}Usual race: <Race race={player.race ?? null} /></p>
-  <h2>Games ({page.total})</h2>
-  {page.total === 0
-    ? <p class="state">No games recorded for this player yet.</p>
-    : <>
-        {page.lastPage > 1 && <p class="meta" data-range>Showing {showingText('game', 'games', page.currentPage, PAGE_SIZE.games, page.total, { withTotal: false })}, newest event first.</p>}
-        <Pager compact current={page.currentPage} last={page.lastPage} base={base} label="Game pages" />
-        <GameList groups={groups} focus={player.id} />
-        <Pager current={page.currentPage} last={page.lastPage} base={base} label="Game pages" />
-      </>}
-  {page.currentPage === 1 && <ItemList ref={`player:${player.id}`} />}
-  {page.currentPage === 1 && <Sources sources={player.sources} fieldSources={player.field_sources} />}
+  <PagedGames page={page} base={base} subject={player} kind="player" focus={player.id} empty="No games recorded for this player yet." />
 </Base>

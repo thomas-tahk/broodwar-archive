@@ -3,7 +3,7 @@
 import GradeBadge from './GradeBadge.astro';
 import QualityLegend from './QualityLegend.astro';
 import { bestGrade, isGap } from '../../tools/catalog/grades.js';
-import { href, shownName, orderedPlayers, stageOf, REPO_URL } from '../lib/catalog.js';
+import { href, shownName, stageOf, REPO_URL } from '../lib/catalog.js';
 import { formUrl } from '../lib/help.js';
 
 // `matches` = the games shown (one page of a big event); `all` = every match of the event, for the totals; `last` = show the not-catalogued placeholders here.
@@ -13,7 +13,7 @@ const cells = matches.flatMap((m) =>
     url: href(`matches/${m.event}/${m.id}/#game-${g.set}`),
     copyUrl: formUrl(REPO_URL, 'copy', { recordId: m.fullId, game: g.set }),
     set: g.set,
-    who: orderedPlayers(m).map(shownName).join(' vs '),
+    who: m.players.map(shownName).join(' vs '),
     stage: stageOf(m),
     game: `G${g.set}`,
     grade: bestGrade(g),
