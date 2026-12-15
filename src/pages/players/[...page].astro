@@ -1,9 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Pager from '../../components/Pager.astro';
+import PagedSection from '../../components/PagedSection.astro';
 import Race from '../../components/Race.astro';
 import { allPlayers, allMatches, href } from '../../lib/catalog.js';
-import { PAGE_SIZE, showingText } from '../../lib/paging.js';
+import { PAGE_SIZE, pageTitle } from '../../lib/paging.js';
 
 // Alphabetical, paged: page 1 = /players/, page 2 = /players/2/ ...
 export function getStaticPaths({ paginate }) {
@@ -13,13 +13,12 @@ export function getStaticPaths({ paginate }) {
 }
 const { page } = Astro.props;
 ---
-<Base title={page.currentPage > 1 ? `Players · page ${page.currentPage}` : 'Players'} nav="players" description="Every pro StarCraft: Brood War player in the archive.">
+<Base title={pageTitle('Players', page)} nav="players" description="Every pro StarCraft: Brood War player in the archive.">
   <p class="kicker">Brood War broadcast archive</p>
   <h1>Players</h1>
   {page.total === 0 ? <p class="state">No players in the catalog yet.</p> : (
     <>
-      {page.lastPage > 1 && <p class="meta" data-range>Showing {showingText('player', 'players', page.currentPage, PAGE_SIZE.players, page.total)}, A to Z</p>}
-      <Pager compact current={page.currentPage} last={page.lastPage} base={href('players/')} label="Player pages" />
+      <PagedSection page={page} base={href('players/')} label="Player pages" range={{ one: 'player', many: 'players', size: PAGE_SIZE.players, tail: ', A to Z' }}>
       <ul class="rows">
         {page.data.map((p) => (
           <li><a class="row prow" href={href(`players/${p.id}/`)}>
@@ -28,7 +27,7 @@ const { page } = Astro.props;
           </a></li>
         ))}
       </ul>
-      <Pager current={page.currentPage} last={page.lastPage} base={href('players/')} label="Player pages" />
+      </PagedSection>
     </>
   )}
 </Base>

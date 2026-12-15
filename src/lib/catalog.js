@@ -1,12 +1,14 @@
-import { sideIndexes, orderedSides } from '../../tools/catalog/sides.js';
+import { inDisplayOrder } from '../../tools/catalog/sides.js';
 import path from 'node:path';
 import { loadCatalog } from '../../tools/catalog/load.js';
 
 const dir = path.resolve(process.cwd(), process.env.CATALOG_DIR || 'catalog');
-const catalog = loadCatalog(dir);
+const loaded = loadCatalog(dir);
 
 const byId = (list) => new Map(list.map((x) => [x.id, x]));
-const players = byId(catalog.players);
+const players = byId(loaded.players);
+// Sides of every match go into display order once, here (see tools/catalog/sides.js); nothing downstream re-orders.
+const catalog = { ...loaded, matches: loaded.matches.map((m) => inDisplayOrder(m, (id) => players.get(id)?.name ?? null)) };
 export const maps = byId(catalog.maps);
 export const allPlayers = [...catalog.players].sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
 export const allMaps = [...catalog.maps].sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
@@ -69,9 +71,6 @@ export const dotted = (...parts) => parts.filter(Boolean).join(' \u00b7 ');
 export const nameOf = (id) => playerOf(id).name ?? 'Unknown';
 /** Name to print: a dash when none is known ('Unknown' stays a search/sort key only, never shown as data). */
 export const shownName = (id) => playerOf(id).name ?? NONE;
-/** Indexes into match.players in result-independent display order (see tools/catalog/sides.js). */
-export const sideIdx = (m) => sideIndexes(m.players, nameOf);
-export const orderedPlayers = (m) => orderedSides(m, nameOf);
 
 export function host(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
@@ -107,8 +106,7 @@ export function stageTabs(matches) {
 
 /** [a, b] score numbers, or null when the score is missing or not N-N. */
 export const scorePair = (m) => (m.score && /^\d+-\d+$/.test(m.score) ? m.score.split('-') : null);
-/** Score as "a–b" in the display order of the sides (`order` = sideIdx(m)); catalog order when omitted. */
-export const scoreText = (m, order = [0, 1]) => { const p = scorePair(m); return p ? `${p[order[0]]}–${p[order[1]]}` : m.score ?? '?–?'; };
+export const scoreText = (m) => { const p = scorePair(m); return p ? `${p[0]}–${p[1]}` : m.score ?? '?–?'; };
 /** Winner's score first: "2-1" for a 1-2 catalog score when player[1] won. Raw score when it is not N-N or there is no winner. */
 export const winnerScore = (m) => { const p = scorePair(m); const w = m.players.indexOf(m.winner); return p && w >= 0 ? `${p[w]}-${p[1 - w]}` : m.score ?? null; };
 
@@ -215,5 +213,5 @@ export function refHref(type, record) {
 export function labelOf(type, r) {
   if (type !== 'match') return r.name ?? r.title ?? r.id;
   const eventName = events.find((e) => e.id === r.event)?.name ?? r.event;
-  return `${orderedPlayers(r).map(shownName).join(' vs ')} · ${eventName}`;
+  return `${r.players.map(shownName).join(' vs ')} · ${eventName}`;
 }

@@ -414,7 +414,7 @@ test('help-wanted: index counts gaps and links each event; event pages list each
   })));
 
   await t.test('counts at top are pinned; every record is listed once', () => {
-    const counts = { event: 7, match: 1, nocopy: 5, nofields: 3, games: 5 }; // nocopy includes a match whose only copy is grade D; games = events with no matches // + home and series fixture events
+    const counts = { event: 7, match: 1, nocopy: 5, nofields: 3, games: 7 }; // nocopy includes a match whose only copy is grade D; games = events with no matches, or unfinished with matches (#40) // + home and series fixture events
     for (const [k, n] of Object.entries(counts)) has(index, `data-gap="${k}" data-count="${n}"`);
     assert.equal(rows.length, 6); // matches only; the event's own gap is a note under its heading
     assert.equal(new Set(rows.map((r) => r.record)).size, rows.length);

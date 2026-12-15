@@ -21,9 +21,9 @@ const ev = (id, tier, completeness = 'complete') => ({ id, tier, year: 2000, com
 const match = (event, id, over = {}) => ({ id, event, fullId: `${event}/${id}`, completeness: 'complete', date: 'd', winner: 'a', score: '1-0', games: [{ set: 1, copies: [] }], ...over });
 
 test('helpRecords lists a match once with every detail and one form per kind', () => {
-  const rows = [{ type: 'nofields', recordId: 'e/m', detail: 'missing score' }, { type: 'nocopy', recordId: 'e/m', detail: 'no known copy' }, { type: 'match', recordId: 'e/n', detail: 'stub' }];
-  const recs = helpRecords(rows);
-  assert.equal(recs.length, 2);
+  const m = match('e', 'm', { score: null, games: [{ set: 1, copies: [] }] });
+  const recs = helpRecords([ev('e', 'big')], [m]);
+  assert.equal(recs.length, 1);
   assert.deepEqual([recs[0].details, recs[0].forms], [['missing score', 'no known copy'], ['info', 'copy']]);
 });
 

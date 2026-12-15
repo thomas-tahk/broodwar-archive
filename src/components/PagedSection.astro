@@ -1,0 +1,15 @@
+---
+// The shared frame of a paged list: optional "Showing ..." line, a compact pager above, the list (slot), a full pager below.
+// `range` = { one, many, size, tail, withTotal? } adds the "Showing N–M" line when there is more than one page; pages that put the range inside their own sentence leave it out.
+import Pager from './Pager.astro';
+import { showingText } from '../lib/paging.js';
+
+const { page, base, label, range = null } = Astro.props;
+const showing = range && page.lastPage > 1
+  ? `Showing ${showingText(range.one, range.many, page.currentPage, range.size, page.total, { withTotal: range.withTotal ?? true })}${range.tail ?? ''}`
+  : null;
+---
+{showing && <p class="meta" data-range>{showing}</p>}
+<Pager compact current={page.currentPage} last={page.lastPage} base={base} label={label} />
+<slot />
+<Pager current={page.currentPage} last={page.lastPage} base={base} label={label} />

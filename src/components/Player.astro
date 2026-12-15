@@ -2,7 +2,7 @@
 // One player per game. Source adapters live in lib/player-sources.js (server) and `adapters` below (client).
 // Playable copies show a facade (no third-party request until tapped); the other states are designed panels.
 import Race from './Race.astro';
-import { COPY_KINDS, lengthOf, sideIdx, REPO_URL } from '../lib/catalog.js';
+import { COPY_KINDS, lengthOf, REPO_URL } from '../lib/catalog.js';
 import { formUrl } from '../lib/help.js';
 import { sourceOf, stateOf } from '../lib/player-sources.js';
 
@@ -15,7 +15,7 @@ const first = sources[firstIndex];
 const kindName = (c) => COPY_KINDS[c.kind] ?? c.kind;
 const pickerSub = (c) => [c.resolution, c.fps != null ? `${c.fps} fps` : null, lengthOf(c)].filter(Boolean).join(' · ') || null;
 const addCopy = formUrl(REPO_URL, 'copy', { recordId: match.fullId, game: game.set });
-const [r0, r1] = sideIdx(match).map((i) => game.races?.[i] ?? null);
+const [r0, r1] = [game.races?.[0] ?? null, game.races?.[1] ?? null];
 const poster = `Game ${game.set} · ${mapName}`;
 ---
 {state === 'lost' && (

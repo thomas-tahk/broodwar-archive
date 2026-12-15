@@ -4,7 +4,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { sideIndexes } from '../tools/catalog/sides.js';
+import { sideIndexes, inDisplayOrder } from '../tools/catalog/sides.js';
 
 const tmpDirs = [];
 const tmp = (p) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), p)); tmpDirs.push(d); return d; };
@@ -38,4 +38,14 @@ test('a match whose YAML lists the winner first reads A-first with score, races 
   assert.match(text(page), /Result: Bravo won \(2-1\)/);
   const event = text(fs.readFileSync(`${out}/events/fixture-cup/index.html`, 'utf8'));
   assert.match(event, /T Terran Alpha 1–2 vs Bravo P Protoss/, 'row score and races follow the names');
+});
+
+test('inDisplayOrder moves players, every game races and an N-N score together; the winner id stays', () => {
+  const nameOf = (id) => ({ z: 'Zed', a: 'Alpha' })[id] ?? null;
+  const m = { players: ['z', 'a'], winner: 'z', score: '2-1', games: [{ races: ['P', 'T'] }, { races: ['Z', 'T'] }, {}] };
+  const got = inDisplayOrder(m, nameOf);
+  assert.deepEqual([got.players, got.score, got.winner], [['a', 'z'], '1-2', 'z']);
+  assert.deepEqual(got.games.map((g) => g.races), [['T', 'P'], ['T', 'Z'], undefined]);
+  assert.equal(inDisplayOrder({ ...m, players: ['a', 'z'] }, nameOf).players[0], 'a');
+  assert.equal(inDisplayOrder({ ...m, score: 'bo3' }, nameOf).score, 'bo3');
 });

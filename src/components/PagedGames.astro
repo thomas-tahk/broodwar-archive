@@ -1,0 +1,19 @@
+---
+// The games section of a player or map page: heading, empty state, paged game list, and the page-1-only items and sources.
+// `subject` is the player or map record; `kind` is its ref type ("player" | "map"); `focus` (player id) shows results for that player.
+import GameList from './GameList.astro';
+import ItemList from './ItemList.astro';
+import PagedSection from './PagedSection.astro';
+import Sources from './Sources.astro';
+import { flattenGroups, regroup } from '../lib/catalog.js';
+import { PAGE_SIZE } from '../lib/paging.js';
+
+const { page, base, subject, kind, focus = null, empty } = Astro.props;
+const range = { one: 'game', many: 'games', size: PAGE_SIZE.games, tail: ', newest event first.', withTotal: false };
+---
+<h2>Games ({page.total})</h2>
+{page.total === 0
+  ? <p class="state">{empty}</p>
+  : <PagedSection page={page} base={base} label="Game pages" range={range}><GameList groups={regroup(page.data)} focus={focus} /></PagedSection>}
+{page.currentPage === 1 && <ItemList ref={`${kind}:${subject.id}`} />}
+{page.currentPage === 1 && <Sources sources={subject.sources} fieldSources={subject.field_sources} />}
