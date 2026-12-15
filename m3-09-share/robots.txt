@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://thomas-tahk.github.io/broodwar-archive/m3-09-share/sitemap-index.xml
