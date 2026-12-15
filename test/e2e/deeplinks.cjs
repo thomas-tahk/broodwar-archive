@@ -69,6 +69,15 @@ async function assertGame4(page, label, shot) {
     await page.waitForSelector('section.game[data-game="1"]:not([hidden])');
     console.log(name, 'back -> game 1 active');
 
+    // A non-game hash (e.g. #main from "Skip to main content") on first load: game 1 only, not every game.
+    await page.goto('about:blank'); // a real first load, not a same-document hash change
+    await page.goto(`${base}matches/2001-sky-osl/final/#main`);
+    await page.waitForSelector('section.game:not([hidden])');
+    const mainVisible = await page.locator('section.game:not([hidden])').evaluateAll((n) => n.map((s) => s.dataset.game));
+    const mainPressed = await page.locator('.gs button[aria-pressed="true"]').evaluateAll((n) => n.map((b) => b.dataset.game));
+    console.log(name, '#main -> visible', mainVisible, 'picker', mainPressed);
+    if (mainVisible.join() !== '1' || mainPressed.join() !== '1') fail(`${name}: #main first load should show only game 1`);
+
     // The user's own controls still work after a deep link.
     await page.click('.gs button[data-game="2"]');
     await page.click('section.game[data-game="2"] .cp button:nth-child(2)');

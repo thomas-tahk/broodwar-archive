@@ -61,6 +61,20 @@ test('crawler flags a broken link, an out-of-base link and a foreign canonical (
   }
 });
 
+test('crawler flags an in-base canonical that is another page, not its own URL', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-crawl-own-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'index.html'), '');
+    fs.mkdirSync(path.join(dir, 'ok'));
+    fs.writeFileSync(path.join(dir, 'ok', 'index.html'), `<link rel="canonical" href="${ORIGIN}/x/">`);
+    const r = crawl(dir, ORIGIN, '/x/');
+    assert.equal(r.problems.length, 1, r.problems.join("\n"));
+    assert.match(r.problems[0], /own URL .*\/x\/ok\//);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const countYaml = (dir) => fs.readdirSync(dir, { withFileTypes: true })
   .reduce((n, e) => n + (e.isDirectory() ? countYaml(path.join(dir, e.name)) : e.name.endsWith('.yaml') ? 1 : 0), 0);
 

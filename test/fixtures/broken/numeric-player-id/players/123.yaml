@@ -1,0 +1,6 @@
+# Test fixture — fictional.
+id: "123"
+name: Numeric
+hangul: null
+race: T
+sources: [{url: https://example.com/players/123}]
