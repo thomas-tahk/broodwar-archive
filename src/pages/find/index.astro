@@ -93,7 +93,8 @@ import { href } from '../../lib/catalog.js';
       const win = r.winner;
       const side = (name, rc, idx, left) => {
         const won = win && win === r.players[idx];
-        return el('span', { className: won ? 'win' : '' }, ...(left ? [race(rc), ' ', name] : [name, ' ', race(rc)]));
+        const nm = el('span', { className: 'nm', textContent: name, title: name });
+        return el('span', { className: won ? 'win' : '' }, ...(left ? [race(rc), ' ', nm] : [nm, ' ', race(rc)]));
       };
       return el('li', { className: 'frow' }, el('a', { className: 'row', href: root.dataset.base + r.url },
         el('span', { className: 'when' }, (r.date ? r.date.replaceAll('-', '.') : 'Undated'), el('br'), `${r.stage ?? 'Other'} · G${r.set}`),
@@ -105,7 +106,7 @@ import { href } from '../../lib/catalog.js';
     function itemRow(r) {
       return el('li', { className: 'frow' }, el('a', { className: 'row', href: root.dataset.base + r.url },
         el('span', { className: 'when', textContent: `${kindLabel(r.kind)} · ${r.date ? r.date.replaceAll('-', '.') : 'Undated'}` }),
-        el('span', { className: 'sb', textContent: r.title }),
+        el('span', { className: 'sb plain', textContent: r.title }),
         el('span', { className: 'info', textContent: [r.eventName, r.mapName].filter(Boolean).join(' · ') || 'Item page with the original link' })));
     }
 

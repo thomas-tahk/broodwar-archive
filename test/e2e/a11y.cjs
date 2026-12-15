@@ -233,19 +233,7 @@ async function findLayout(page, w) {
     if (g.firstTop >= g.innerH) fail(`${w}: first Find result starts at y=${Math.round(g.firstTop)}, below the fold (${g.innerH})`);
     if (g.resultsX < g.filtersRight) fail(`${w}: Find results are not beside the filters (results x ${Math.round(g.resultsX)} < filters right ${Math.round(g.filtersRight)})`);
   }
-  // Every row stays readable: no player name under the "vs" box or spilling out of its side, no scoreboard or item title squeezed into a sliver.
-  const rows = await page.$$eval('#results .row .sb', (sbs) => sbs.map((sb) => {
-    const box = sb.querySelector(':scope > b');
-    const sides = [...sb.querySelectorAll(':scope > span')];
-    const vs = box && box.getBoundingClientRect();
-    const hit = vs ? sides.filter((s) => { const r = s.getBoundingClientRect(); return r.right > vs.left + 1 && r.left < vs.right - 1; }).length : 0;
-    const spill = sides.filter((s) => s.scrollWidth > s.clientWidth + 1).length;
-    return { text: sb.textContent.trim().slice(0, 40), hit, spill, width: sb.getBoundingClientRect().width };
-  }));
-  for (const r of rows) {
-    if (r.hit || r.spill) fail(`${w}: Find row "${r.text}" has a name under the vs box or overflowing its side`);
-    if (w >= 1000 && r.width < 400) fail(`${w}: Find row "${r.text}" scoreboard is only ${Math.round(r.width)}px wide (squeezed)`);
-  }
+  await findRowsReadable(page, w);
   await openFilters(page);
   for (const [sel, label] of [['.chips button[aria-pressed="false"]:not([disabled]) .cnt', 'count'], ['.chips button[aria-pressed="true"] .cnt', 'count of a selected chip']]) {
     if (label !== 'count') await page.click('#f-year button:not([disabled])');
@@ -301,6 +289,30 @@ async function findFilters(page, w) {
   if (!(await page.evaluate(() => document.activeElement?.dataset?.facet === 'kind'))) fail(`${w}: focus left the type chip after toggling it inside Filters`);
 }
 
+// Every Find row stays readable: a player name keeps clear of the "vs" box (>= 4px) and never spills out of its side;
+// an item title uses the scoreboard's full width instead of one grid column; the scoreboard is never a sliver on desktop.
+async function findRowsReadable(page, w) {
+  const rows = await page.$$eval('#results .row .sb', (sbs) => sbs.map((sb) => {
+    const box = sb.querySelector(':scope > b');
+    const sides = [...sb.querySelectorAll(':scope > span')];
+    const vs = box && box.getBoundingClientRect();
+    const near = vs ? sides.filter((s) => { const r = s.getBoundingClientRect(); return r.right > vs.left - 4 && r.left < vs.right + 4; }).length : 0;
+    const spill = sides.filter((s) => s.scrollWidth > s.clientWidth + 1).length;
+    const width = sb.getBoundingClientRect().width;
+    let squeezedTitle = false;
+    if (!box && sb.firstChild?.nodeType === 3) {
+      const r = document.createRange(); r.selectNodeContents(sb);
+      squeezedTitle = r.getClientRects().length > 1 && r.getBoundingClientRect().width < width * 0.75;
+    }
+    return { text: sb.textContent.trim().slice(0, 40), near, spill, width, squeezedTitle };
+  }));
+  for (const r of rows) {
+    if (r.near || r.spill) fail(`${w}: Find row "${r.text}" has a name touching the vs box or overflowing its side`);
+    if (r.squeezedTitle) fail(`${w}: Find item row "${r.text}" title wraps in a narrow column instead of the full row`);
+    if (w >= 1000 && r.width < 400) fail(`${w}: Find row "${r.text}" scoreboard is only ${Math.round(r.width)}px wide (squeezed)`);
+  }
+}
+
 // The race matrix (#38 retry): the Find sidebar must not pick up the events-page grid. The matrix fills its column and no
 // header, count or word inside it breaks across lines mid-word.
 async function findMatrix(browser, width) {
@@ -328,6 +340,7 @@ async function findMatrix(browser, width) {
   console.log(width, 'find matrix', JSON.stringify(m));
   if (m.mx < m.column * 0.9) fail(`${width}: race matrix is ${Math.round(m.mx)} px in a ${Math.round(m.column)} px filter column (needs 90%)`);
   if (m.broken.length) fail(`${width}: race matrix words broken across lines: ${m.broken.join(', ')}`);
+  await findRowsReadable(page, width);
   await page.close();
 }
 
