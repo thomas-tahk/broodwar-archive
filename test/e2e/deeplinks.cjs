@@ -83,6 +83,11 @@ async function assertGame4(page, label, shot) {
     await page.click('section.game[data-game="2"] .cp button:nth-child(2)');
     const pressed2 = await page.getAttribute('section.game[data-game="2"] .cp button:nth-child(2)', 'aria-pressed');
     if (pressed2 !== 'true') fail(`${name} copy picker broken after deep link`);
+    // A non-game hash change on an open page (skip link) keeps the chosen game.
+    await page.evaluate(() => { location.hash = '#main'; });
+    const keptVisible = await page.locator('section.game:not([hidden])').evaluateAll((n) => n.map((s) => s.dataset.game));
+    console.log(name, 'hash -> #main keeps', keptVisible);
+    if (keptVisible.join() !== '2') fail(`${name}: #main hashchange should keep game 2, shows ${keptVisible}`);
     if (errors.length) fail(`${name} console errors: ${errors.join(' | ')}`);
     await page.close();
   }
