@@ -33,6 +33,18 @@ async function drive(browser, w, h) {
   // Player comes straight after the hero: the first game's player starts above the fold at 375.
   const top = await page.locator(`${game(1)} .ply`).evaluate((n) => n.getBoundingClientRect().top + scrollY);
   console.log(w, 'player top', Math.round(top));
+  console.log('LAYOUT', w, JSON.stringify(await page.evaluate(() => {
+    const ply = document.querySelector('section.game[data-game="1"] .ply');
+    const rows = [];
+    for (let n = ply; n && n !== document.body; n = n.parentElement) {
+      for (const sib of n.parentElement.children) {
+        if (sib === n) break;
+        const r = sib.getBoundingClientRect();
+        rows.push([sib.tagName + '.' + sib.className, Math.round(r.top + scrollY), Math.round(r.height), getComputedStyle(sib).fontFamily.slice(0,40), (sib.innerText||'').slice(0,60)]);
+      }
+    }
+    return { scrollY, fonts: [...document.fonts].map(f => f.family + ':' + f.status), rows };
+  })));
   if (w === 375 && top > 520) fail(`${w}: player starts at y=${Math.round(top)}`);
 
   // 1: tap loads the copy at its segment start (00:10:00 = 600 s); switching to the whole upload drops the start.
