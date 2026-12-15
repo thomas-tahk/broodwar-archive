@@ -1,0 +1,22 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PagedGames from '../../../components/PagedGames.astro';
+import { allMaps, gamesOnMap, flattenGroups, href } from '../../../lib/catalog.js';
+import { PAGE_SIZE, pageTitle } from '../../../lib/paging.js';
+
+// Games are paged (page 1 = /maps/<id>/, page 2 = /maps/<id>/2/ ...), newest event first.
+export function getStaticPaths({ paginate }) {
+  return allMaps.flatMap((map) =>
+    paginate(flattenGroups(gamesOnMap(map.id)), { params: { id: map.id }, props: { map }, pageSize: PAGE_SIZE.games }));
+}
+const { map, page } = Astro.props;
+const base = href(`maps/${map.id}/`);
+const name = map.name ?? map.id;
+---
+<Base title={pageTitle(name, page)} nav="maps">
+  <p class="crumbs"><a href={href('maps/')}>&larr; All maps</a></p>
+  <p class="kicker">Map</p>
+  <h1>{name}</h1>
+  {map.version && <p class="meta">Version: {map.version}</p>}
+  <PagedGames page={page} base={base} subject={map} kind="map" empty="No games recorded on this map yet." />
+</Base>

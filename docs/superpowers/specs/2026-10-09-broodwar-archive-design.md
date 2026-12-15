@@ -10,14 +10,23 @@ North star: **restoration / preservation — the bits are the point.** The catal
 
 **Owner direction 2026-11-11:** this project builds the **bones, not the content**: structure, pages, tooling and contribution paths so others can flesh out the archive. Cataloging here is limited to seed records that prove each feature works; filling the archive is the contributors' job. Plan milestones accordingly.
 
+**Owner direction 2026-12-12 (issue #21, answered in chat):**
+- **Model: Wikipedia + a place to watch/obtain every game.** No chat, comments or forums (non-goal).
+- **The archive holds its own copy of everything** so availability never depends on someone else's service; he'll pay for backups. Replaces "link only, never host video" (README, footer). Default policy (mine, reversible): every file stored privately (masters + backups); a file is served publicly from our storage when no official copy is live, and automatically when a linked official copy disappears. Per-file `rights`/`public` flags make widening this a data change, not a rebuild.
+- **archive.org is not the default public host** (its rules bar post-1963 TV you don't own); kept for audio/lost/public-domain only.
+- **Look = A, broadcast desk** (what M1/M2 already started); finer UI/UX nuances to iterate later.
+- **Spoilers: results shown by default; an obvious, remembered site-wide toggle hides them.** (Old games: spoilers matter less.)
+- **Contributor file uploads are the end goal**, but need a moderation + security design first; until then contributors submit links/info and maintainers ingest files.
+- **Independent hosting, no upfront cost:** pay-as-you-go only, costs scale with content. Media storage independent of the site host.
+
 ## 2. Scope
 
 | In | Out (for now) |
 |---|---|
 | Televised / official broadcast matches (OSL, MSL, Proleague, later ASL/KSL, etc.) | Ladder, smurf, and small-stakes games as cataloged games |
-| Restoration of the best available copy of each match | Re-rendering matches from replays |
+| Restoration of the best available copy of each match; the archive keeps its own copy of every file (see §1, 2026-12-12) | Re-rendering matches from replays |
 | Player identity including ladder/smurf IDs, stored as **claims** | Editorial history and "current events" content (future surface, designed for, not built) |
-| `.rep` replay files attached to a cataloged game when found (nice to have) | Self-hosted video streaming |
+| `.rep` replay files attached to a cataloged game when found (nice to have) | Chat, comments and forums |
 
 ## 3. Principles
 
@@ -64,8 +73,8 @@ Quality grade (initial, refine during slice one): `A` near-source / `B` clean re
 | Tier | Holds | Where |
 |---|---|---|
 | 0 Scratch | Intermediates during a run | Local or external disk, deleted after |
-| 1 Preservation master | Original file + lossless intermediate | Cloud cold storage (Backblaze B2 or Cloudflare R2) first; a physical drive as the second copy once volume justifies it (3-2-1) |
-| 2 Access copies | Watchable restored files | archive.org items (public, free, permanent) + torrents |
+| 1 Preservation master | Original file + lossless intermediate | Cloud cold storage (Backblaze B2 or Cloudflare R2) first; a physical drive as the second copy once volume justifies it (3-2-1). Every file is stored privately, with backups |
+| 2 Access copies | Watchable files, served from our own storage when no official copy is live, and automatically when a linked official copy disappears (per-file `rights`/`public` flags; M4, not live yet) | Our storage, independent of the site host. archive.org only for audio, lost or public-domain material; torrents optional |
 | 3 Catalog | All metadata | Public git repo |
 
 Constraint: the dev machine (Apple M3, 16 GB RAM) has ~59 GB free. Slice one must keep scratch small and push masters to tier 1 promptly.
@@ -80,7 +89,7 @@ Per source segment:
 4. **Access copy** — from the master: deinterlace (`bwdif` default; QTGMC optional for hero matches), aspect correction, light denoise, modest non-hallucinatory upscale, HEVC via VideoToolbox, audio sync fix. AI upscaling is a future, optional, recorded knob.
 5. **Evidence** — before/after stills at identical timestamps; short technical notes on what was wrong and what was done.
 6. **Ledger** — sha256 of every input and output, recipe hash, tool versions, timestamp.
-7. **Publish** — upload master to tier 1, access copy to archive.org, write the Restoration record into the catalog.
+7. **Publish** — upload master to tier 1, access copy to our own storage (see §6), write the Restoration record into the catalog.
 
 ## 8. Site
 
@@ -103,7 +112,7 @@ Sketch:
 1. Catalog schema + validator + the slice's event entered by hand → verify: validator passes, deliberate bad file fails.
 2. Prospector finds and probes copies for those games → verify: Source/Segment records for each game, gaps visible.
 3. Restorer produces master + access copy + stills for one game → verify: before/after stills show a visible fix; checksums in ledger.
-4. Publish one game to tier 1 + archive.org → verify: archive.org item streams.
+4. Publish one game to tier 1 + our own access storage → verify: the access copy streams.
 5. Site builds match + event pages → verify: done-gate on the deployed site.
 6. Repeat 3–4 for the remaining slice games.
 
@@ -119,7 +128,7 @@ Sketch:
 
 | Risk | Mitigation |
 |---|---|
-| Rights-holder takedown | No self-hosted video; mirrors on archive.org + torrents; catalog is independent of any mirror |
+| Rights-holder takedown | Files are private by default and public per file via `rights`/`public` flags, so a takedown is a data change; the catalog is independent of any one host; backups kept |
 | Source quality ceiling — inputs are re-encodes, not masters | Grade honestly; prioritize finding closer-to-source copies through scene contacts |
 | Identity errors (aliases, smurfs) | Claims with confidence + source; never assert silently |
 | Storage cost grows with completeness | Tiered storage; masters cold; measure per-match size in slice one before scaling |

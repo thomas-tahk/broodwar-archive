@@ -1,16 +1,16 @@
 ---
-// Find: text box + filters over the prebuilt record list (records.json). All logic lives in
+// Find: text box + filters over the prebuilt year shards (find/shards/). All logic lives in
 // src/lib/search.js; this page only draws the shell and the script below wires it to the DOM.
 import Base from '../../layouts/Base.astro';
 import QualityLegend from '../../components/QualityLegend.astro';
 import { href } from '../../lib/catalog.js';
 ---
-<Base title="Find" nav="find">
+<Base title="Find a game" nav="find">
   <p class="kicker">Brood War broadcast archive</p>
-  <h1>Find</h1>
+  <h1>Find a game</h1>
   <noscript><p class="state">Search needs JavaScript. Browse by season from the home page instead.</p></noscript>
 
-  <div id="find" class="js-only" data-json={href('find/records.json')} data-base={href('')}>
+  <div id="find" class="js-only" data-manifest={href('find/manifest.json')} data-shards={href('find/shards/')} data-base={href('')}>
     <p id="loading" class="state" role="status">Loading the catalog…</p>
     <div id="failed" class="state" role="alert" hidden>
       <p>The catalog list could not be loaded, so nothing can be searched right now. This is not an empty result.</p>
@@ -18,10 +18,13 @@ import { href } from '../../lib/catalog.js';
     </div>
     <div id="empty" class="state" hidden>The catalog has no games or items yet.</div>
 
-    <div id="ui" hidden>
+    <div id="ui" class="findgrid" hidden>
+      <div class="findfilters">
       <label class="grp" for="q">Search</label>
       <input class="fsel qbox" id="q" type="search" autocomplete="off" placeholder="Player, event, map or title" />
 
+      <details class="findfilt" id="filters">
+      <summary id="filters-sum">Filters</summary>
       <div class="grp">Race vs race</div>
       <div class="mx" id="f-matchup" role="group" aria-label="Race vs race"></div>
       <p class="meta">Tap a square to filter; tap again to clear. Mirror squares (like TvP and PvT) are the same matchup. Games with unknown races never match.</p>
@@ -41,18 +44,26 @@ import { href } from '../../lib/catalog.js';
       <div class="grp"><label for="f-player">Player</label></div>
       <select class="fsel" id="f-player"></select>
       <div><button type="button" class="ghost" id="clear">Clear filters</button></div>
+      </details>
+      </div>
 
-      <h2>Results</h2>
-      <p id="count" role="status" class="meta"></p>
+      <div class="findresults">
+
+      <h2 id="results-h" tabindex="-1">Results</h2>
+      <p id="count" class="meta"></p>
+      <p id="announce" class="sr" role="status"></p>
+      <p id="waiting" class="state" role="status" hidden>No match yet. Still loading more years.</p>
       <p id="none" class="state" hidden>Nothing matches. Clear a filter or shorten the search.</p>
       <ul class="rows" id="results"></ul>
       <button type="button" class="ghost" id="more" hidden>Show more</button>
       <QualityLegend />
+      </div>
     </div>
   </div>
 
   <script>
-    import { createSearch, fromParams, toParams } from '../../lib/search.js';
+    import { kindLabel } from '../../lib/kinds.js';
+    import { byKindDateId, createSearch, firstShardKey, fromParams, pruneSelection, toParams } from '../../lib/search.js';
 
     const root = document.getElementById('find');
     const $ = (id) => document.getElementById(id);
@@ -61,15 +72,16 @@ import { href } from '../../lib/catalog.js';
     const GRADE_WORD = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost' };
     const TIER = { big: 'Major', mid: 'Mid-size', small: 'Small' };
     const GRADE_FACET = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost', none: 'No copy / not graded' };
-    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     let search, labels, selection = {}, shown = PAGE, last;
+    let records = [], loaded = new Set(), manifest, pending = 0, firstKey = '', failedYears = 0;
+    const BATCH_MS = 300;
 
     function el(tag, props = {}, ...kids) {
       const n = Object.assign(document.createElement(tag), props);
       kids.forEach((k) => n.append(k));
       return n;
     }
-    const race = (r) => el('span', { className: `rc r-${r ?? 'none'}` }, el('span', { textContent: r ?? '?', ariaHidden: 'true' }), el('span', { className: 'sr', textContent: RACE[r] ?? 'Race unknown' }));
+    const race = (r) => el('span', { className: `rc r-${r ?? 'none'}` }, el('span', { textContent: r ?? '?', ariaHidden: 'true' }), el('span', { className: 'sr', textContent: RACE[r] ?? 'Race not recorded' }));
     const gradeBadge = (g, copies) => {
       const b = el('span', { className: 'grade', textContent: GRADE_WORD[g] ?? (copies ? 'Not graded' : 'No copy') });
       b.dataset.grade = GRADE_WORD[g] ? g : 'none';
@@ -77,30 +89,32 @@ import { href } from '../../lib/catalog.js';
     };
 
     function gameRow(r) {
-      const [a, b] = [r.names[0] ?? 'Unknown', r.names[1] ?? 'Unknown'];
+      const [a, b] = [r.names[0] ?? '\u2014', r.names[1] ?? '\u2014'];
       const win = r.winner;
       const side = (name, rc, idx, left) => {
         const won = win && win === r.players[idx];
-        return el('span', { className: won ? 'win' : '' }, ...(left ? [race(rc), ' ', name] : [name, ' ', race(rc)]));
+        const nm = el('span', { className: 'nm', textContent: name, title: name });
+        return el('span', { className: won ? 'win' : '' }, ...(left ? [race(rc), ' ', nm] : [nm, ' ', race(rc)]));
       };
       return el('li', { className: 'frow' }, el('a', { className: 'row', href: root.dataset.base + r.url },
-        el('span', { className: 'when' }, (r.date ? r.date.replaceAll('-', '.') : 'Date unknown'), el('br'), `${r.stage ?? 'Stage unknown'} · G${r.set}`),
+        el('span', { className: 'when' }, (r.date ? r.date.replaceAll('-', '.') : 'Undated'), el('br'), `${r.stage ?? 'Other'} · G${r.set}`),
         el('span', { className: 'sb' }, side(a, r.races[0], 0, true), el('b', { textContent: 'vs' }), side(b, r.races[1], 1, false)),
-        el('span', { className: 'info' }, `${r.mapName ?? 'Map unknown'} `, gradeBadge(r.grade, r.copies), ' ',
-          el('span', { className: `vid ${r.copies ? '' : 'none'}`, textContent: r.copies ? `▶ ${r.copies} video${r.copies === 1 ? '' : 's'}` : 'No video known' }))));
+        el('span', { className: 'info' }, ...(r.mapName ? [`${r.mapName} `] : []), gradeBadge(r.grade, r.copies),
+          ...(r.copies ? [' ', el('span', { className: 'vid', textContent: `▶ ${r.copies} ${r.copies === 1 ? 'copy' : 'copies'}` })] : []))));
     }
 
     function itemRow(r) {
       return el('li', { className: 'frow' }, el('a', { className: 'row', href: root.dataset.base + r.url },
-        el('span', { className: 'when', textContent: `${cap(r.kind)} · ${r.date ? r.date.replaceAll('-', '.') : 'Date unknown'}` }),
-        el('span', { className: 'sb', textContent: r.title }),
+        el('span', { className: 'when', textContent: `${kindLabel(r.kind)} · ${r.date ? r.date.replaceAll('-', '.') : 'Undated'}` }),
+        el('span', { className: 'sb plain', textContent: r.title }),
         el('span', { className: 'info', textContent: [r.eventName, r.mapName].filter(Boolean).join(' · ') || 'Item page with the original link' })));
     }
 
     function chip(facet, value, label, count, small, cell) {
       const on = (selection[facet] ?? []).includes(String(value));
-      const b = el('button', { type: 'button', ariaPressed: String(on), textContent: small ? '' : `${label} ${count}` });
+      const b = el('button', { type: 'button', ariaPressed: String(on), textContent: small ? '' : `${label} ` });
       b.dataset.facet = facet; b.dataset.value = value; b.dataset.count = count;
+      if (!small) b.append(el('span', { className: 'cnt', textContent: count }));
       if (cell) b.dataset.cell = cell;
       if (small) b.append(el('span', { ariaHidden: 'true' }, el('b', { textContent: count }), small), el('span', { className: 'sr', textContent: `${label}, ${count} results` }));
       if (!on && count === 0) b.disabled = true;
@@ -108,9 +122,12 @@ import { href } from '../../lib/catalog.js';
     }
     const byLabel = (pairs) => pairs.sort((x, y) => String(x[1]).localeCompare(String(y[1]), undefined, { numeric: true }));
 
+    // Selected values stay visible even when their year has not loaded yet (count 0 until it does).
+    const withSelected = (facet, counts) => [...new Set([...Object.keys(counts[facet]), ...(selection[facet] ?? [])])];
+
     function fillChips(facet, counts, labelOf) {
-      const pairs = byLabel(Object.keys(counts[facet]).map((v) => [v, labelOf(v)]));
-      $(`f-${facet}`).replaceChildren(...pairs.map(([v, l]) => chip(facet, v, l, counts[facet][v])));
+      const pairs = byLabel(withSelected(facet, counts).map((v) => [v, labelOf(v)]));
+      $(`f-${facet}`).replaceChildren(...pairs.map(([v, l]) => chip(facet, v, l, counts[facet][v] ?? 0)));
     }
 
     function fillMatrix(counts) {
@@ -130,36 +147,59 @@ import { href } from '../../lib/catalog.js';
     function fillPlayers(counts) {
       const sel = $('f-player');
       const current = (selection.player ?? [])[0] ?? '';
-      const opts = byLabel(Object.keys(counts.player).map((id) => [id, labels.player[id] ?? id]));
+      const opts = byLabel(withSelected('player', counts).map((id) => [id, labels.player[id] ?? id]));
       sel.replaceChildren(el('option', { value: '', textContent: 'Any player' }),
-        ...opts.map(([id, name]) => el('option', { value: id, textContent: `${name} (${counts.player[id]})`, selected: id === current })));
+        ...opts.map(([id, name]) => el('option', { value: id, textContent: `${name} (${counts.player[id] ?? 0})`, selected: id === current })));
     }
 
-    // Redrawing replaces the buttons; put keyboard focus back on the same control.
+    // Redrawing replaces the buttons and rows; put keyboard focus back on the same control (rows by href).
     const focusKey = () => {
       const a = document.activeElement;
+      if (a?.matches?.('a.row')) return `#results a.row[href="${CSS.escape(a.getAttribute('href'))}"]`;
       if (a?.dataset?.cell) return `[data-cell="${a.dataset.cell}"]`;
       return a?.dataset?.facet ? `[data-facet="${a.dataset.facet}"][data-value="${a.dataset.value}"]` : a?.id ? `#${a.id}` : null; };
 
-    function draw() {
+    function draw(speak = true) {
       const key = focusKey();
-      render();
-      if (key) document.querySelector(key)?.focus();
+      const wasRow = document.activeElement?.matches?.('a.row');
+      render(speak);
+      // A row pushed off the rendered page by a shard landing leaves focus on <body>; park it on the Results heading.
+      const target = key && (document.querySelector(key) ?? (wasRow ? $('results-h') : null));
+      target?.focus({ preventScroll: true });
     }
 
-    function render() {
+    function loadingNote() {
+      if (!pending) return '';
+      return `. Showing ${firstKey} first, loading ${pending} more ${pending === 1 ? 'year' : 'years'}; the list will fill in and re-order`;
+    }
+
+    // Screen readers hear the count once loading is over, then after each search or filter change; never the interim counts.
+    function announce(text) {
+      if (pending > 0) return;
+      const region = $('announce');
+      // Same count after a filter change must still be spoken: alter the text invisibly so it counts as a change.
+      region.textContent = region.textContent === text ? `${text}\u00a0` : text;
+    }
+
+    function render(speak) {
       const q = $('q').value;
       const { results, counts } = (last = search(q, selection));
-      $('count').textContent = `${results.length} ${results.length === 1 ? 'result' : 'results'}`;
+      const noun = results.length === 1 ? 'result' : 'results';
+      $('count').textContent = `${results.length} ${noun}${loadingNote()}`;
+      if (speak) announce(`${results.length} ${noun}`);
       fillMatrix(counts);
-      fillChips('kind', counts, (k) => (k === 'game' ? 'Games' : cap(k)));
+      fillChips('kind', counts, (k) => (k === 'game' ? 'Games' : kindLabel(k)));
       fillChips('year', counts, (y) => y);
       fillChips('league', counts, (l) => labels.league[l] ?? l);
       fillChips('tier', counts, (t) => TIER[t] ?? t);
       fillChips('map', counts, (m) => labels.map[m] ?? m);
       fillChips('grade', counts, (g) => GRADE_FACET[g] ?? g);
       fillPlayers(counts);
-      $('none').hidden = results.length !== 0;
+      const active = Object.values(selection).reduce((n, list) => n + list.length, 0);
+      $('filters-sum').textContent = active ? `Filters (${active})` : 'Filters';
+      $('none').textContent = failedYears ? 'No match in the years that loaded. Clear a filter or shorten the search.' : 'Nothing matches. Clear a filter or shorten the search.';
+      $('none').hidden = results.length !== 0 || pending > 0;
+      $('waiting').hidden = results.length !== 0 || pending === 0;
       $('results').replaceChildren(...results.slice(0, shown).map((r) => (r.kind === 'game' ? gameRow(r) : itemRow(r))));
       $('more').hidden = results.length <= shown;
       $('more').textContent = `Show more (${results.length - shown} left)`;
@@ -174,7 +214,16 @@ import { href } from '../../lib/catalog.js';
       draw();
     }
 
+    // Phones: facets sit behind the native <details> so results start on the first screen. Desktop: the sidebar is always open.
+    function keepOpenOnDesktop() {
+      const wide = matchMedia('(min-width: 1000px)');
+      const sync = () => { if (wide.matches) $('filters').open = true; };
+      wide.addEventListener('change', sync);
+      sync();
+    }
+
     function wire() {
+      keepOpenOnDesktop();
       $('ui').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-facet]');
         if (b) toggle(b.dataset.facet, b.dataset.value);
@@ -183,35 +232,99 @@ import { href } from '../../lib/catalog.js';
       let timer;
       $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { shown = PAGE; draw(); }, 100); });
       $('clear').addEventListener('click', () => { selection = {}; $('q').value = ''; shown = PAGE; draw(); });
-      $('more').addEventListener('click', () => { shown += PAGE; draw(); });
+      $('more').addEventListener('click', () => { shown += PAGE; draw(false); });
     }
 
     let wired = false;
+    const getJson = async (url) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      return res.json();
+    };
+    const fail = (text) => { $('failed').querySelector('p').textContent = text; $('failed').hidden = false; };
+
+    // Sorted merge of two byKindDateId-ordered lists (the shard is sorted first; the catalog so far already is).
+    function mergeSorted(a, b) {
+      const out = [];
+      let i = 0, j = 0;
+      while (i < a.length && j < b.length) out.push(byKindDateId(a[i], b[j]) <= 0 ? a[i++] : b[j++]);
+      return out.concat(a.slice(i), b.slice(j));
+    }
+
+    // Shards that arrived since the last rebuild; one merge, one createSearch, one draw per batch.
+    let arrived = [], flushTimer = 0;
+    function absorb() {
+      clearTimeout(flushTimer); flushTimer = 0;
+      if (!arrived.length) return;
+      const batch = arrived.flat().sort(byKindDateId);
+      arrived = [];
+      records = mergeSorted(records, batch);
+      search = createSearch(records);
+    }
+    const flush = () => { absorb(); draw(); };
+
+    // Fetch one shard into the arrival buffer; resolves to the list, or null when it failed.
+    async function fetchShard(key) {
+      if (loaded.has(key)) return [];
+      try {
+        const list = await getJson(`${root.dataset.shards}${key}.json`);
+        loaded.add(key);
+        arrived.push(list);
+        return list;
+      } catch { return null; }
+    }
+
+    async function loadRest() {
+      const rest = manifest.shards.map((s) => s.key).filter((k) => !loaded.has(k));
+      pending = rest.length;
+      draw();
+      const landed = await Promise.all(rest.map(async (k) => {
+        const list = await fetchShard(k);
+        pending -= 1;
+        if (pending > 0 && list && !flushTimer) flushTimer = setTimeout(flush, BATCH_MS);
+        return list;
+      }));
+      failedYears = landed.filter((l) => !l).length;
+      if (failedYears) fail(`${failedYears} ${failedYears === 1 ? 'year' : 'years'} of the catalog could not be loaded, so results may be incomplete. This is not an empty result.`);
+      pending = 0;
+      absorb();
+      if (!failedYears) selection = pruneSelection(selection, knownValues());
+      draw();
+    }
+
+    // Values the manifest can vouch for before every year is in: year keys, and players, maps, leagues from labels.
+    const manifestValues = () => ({
+      year: manifest.shards.map((s) => s.key),
+      player: Object.keys(manifest.labels.player), map: Object.keys(manifest.labels.map), league: Object.keys(manifest.labels.league),
+    });
+    // After a full load every facet can be checked against the records themselves.
+    function knownValues() {
+      const known = search('', {}).counts;
+      return Object.fromEntries(Object.keys(known).filter((f) => f !== 'total').map((f) => [f, Object.keys(known[f])]));
+    }
+
     async function load() {
       $('failed').hidden = true;
       $('loading').hidden = false;
-      let data;
+      const start = fromParams(new URLSearchParams(location.search));
       try {
-        const res = await fetch(root.dataset.json);
-        if (!res.ok) throw new Error(String(res.status));
-        data = await res.json();
+        manifest ??= await getJson(root.dataset.manifest);
+        if (manifest.shards.length === 0) { $('loading').hidden = true; $('empty').hidden = false; return; }
+        firstKey = firstShardKey(manifest.shards.map((s) => s.key), start.selection.year);
+        if (!(await fetchShard(firstKey))) throw new Error('shard');
+        absorb();
       } catch {
         $('loading').hidden = true;
-        $('failed').hidden = false;
+        fail('The catalog list could not be loaded, so nothing can be searched right now. This is not an empty result.');
         return;
       }
-      labels = data.labels;
+      labels = manifest.labels;
       $('loading').hidden = true;
-      if (data.records.length === 0) { $('empty').hidden = false; return; }
-      search = createSearch(data.records);
-      const start = fromParams(new URLSearchParams(location.search));
-      const known = search('', {}).counts;
-      // Drop URL values the catalog doesn't have (stale or hand-edited links) so they can't silently hide everything.
-      selection = Object.fromEntries(Object.entries(start.selection).map(([f, vs]) => [f, vs.filter((v) => v in known[f])]));
+      selection = pruneSelection(start.selection, manifestValues());
       $('q').value = start.query;
       $('ui').hidden = false;
       if (!wired) { wire(); wired = true; }
-      draw();
+      loadRest();
     }
     $('retry').addEventListener('click', load);
     load();

@@ -17,6 +17,9 @@ function idErrors(entry) {
   if (id !== fileStem(entry)) {
     errors.push(err(entry, 'id', `id "${id}" must match the file name "${fileStem(entry)}.yaml". Rename the file or change the id`));
   }
+  if (entry.kind === 'player' && /^\d+$/.test(id)) {
+    errors.push(err(entry, 'id', `id "${id}" collides with the players index page ${id} (/players/${id}/). Use an id with at least one letter`));
+  }
   if (entry.kind === 'match') {
     const folder = path.basename(path.dirname(entry.file));
     if (entry.data.event !== folder) {

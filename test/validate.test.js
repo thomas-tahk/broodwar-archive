@@ -47,11 +47,13 @@ const cases = {
   'unknown-series': [['fixture-league.yaml', 'series', /series "no-such-series" does not exist/]],
   'item-no-links': [['fixture-interview.yaml', 'links', /must link to at least one/]],
   'item-missing-player': [['fixture-interview.yaml', 'links.about[0]', /player "nobody" does not exist/]],
+  'bad-blurb-safe': [['featured.yaml', 'featured[0].blurb_safe', /must be string or empty/]],
   'featured-missing': [['featured.yaml', 'featured[0].ref', /event "no-such-event" does not exist/]],
   'missing-completeness': [
     ['fixture-league.yaml', 'completeness', /field is missing/],
     ['final.yaml', 'completeness', /field is missing/],
   ],
+  'numeric-player-id': [['123.yaml', 'id', /collides with the players index page 123/]],
   'misplaced-file': [['alpha-copy.yml', '(file location)', /wrong place/]],
 };
 

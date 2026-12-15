@@ -1,0 +1,129 @@
+---
+// One player per game. Source adapters live in lib/player-sources.js (server) and `adapters` below (client).
+// Playable copies show a facade (no third-party request until tapped); the other states are designed panels.
+import Race from './Race.astro';
+import { COPY_KINDS, lengthOf, REPO_URL } from '../lib/catalog.js';
+import { formUrl } from '../lib/help.js';
+import { sourceOf, stateOf } from '../lib/player-sources.js';
+
+const { match, game, mapName, offerAdd = true } = Astro.props;
+const copies = game.copies ?? [];
+const sources = copies.map(sourceOf);
+const state = stateOf(game, sources);
+const firstIndex = Math.max(0, sources.findIndex((s) => s.embed));
+const first = sources[firstIndex];
+const kindName = (c) => COPY_KINDS[c.kind] ?? c.kind;
+const pickerSub = (c) => [c.resolution, c.fps != null ? `${c.fps} fps` : null, lengthOf(c)].filter(Boolean).join(' · ') || null;
+const addCopy = formUrl(REPO_URL, 'copy', { recordId: match.fullId, game: game.set });
+const [r0, r1] = [game.races?.[0] ?? null, game.races?.[1] ?? null];
+const poster = `Game ${game.set} · ${mapName}`;
+---
+{state === 'lost' && (
+  <div class="ply empty" data-state="lost">
+    <p class="ptitle">Footage lost</p>
+    <p>No known recording of game {game.set} survives.</p>
+    <a class="pbtn-link" href={addCopy} rel="noopener noreferrer">Know of a copy? Tell us</a>
+  </div>
+)}
+{state === 'none' && (
+  <div class="ply empty" data-state="none">
+    <p class="ptitle">No copy known yet</p>
+    <p>No one has added a link for game {game.set} yet.{offerAdd && ' Know where to watch it? Add the link.'}</p>
+    {offerAdd && <a class="pbtn-link" href={addCopy} rel="noopener noreferrer">Add a copy of game {game.set}</a>}
+  </div>
+)}
+{(state === 'playable' || state === 'external') && (
+  <div class="js-only">
+    <div class="ply" data-state={state} data-adapter={first.adapter} data-src={first.embed ?? ''} data-title={`Game ${game.set} video player`}>
+      <button type="button" class="play facade" hidden={!first.embed} aria-label={`Play ${poster}`}>
+        <span class="pgame">{poster}</span>
+        <span class="pmatch"><Race race={r0} /> v <Race race={r1} /></span>
+        <span class="ptri" aria-hidden="true">&#9654;</span>
+        <span class="psrc" data-psrc>{first.label}</span>
+      </button>
+      <div class="ext" hidden={Boolean(first.embed)}>
+        <p class="ptitle">Plays on {first.site}, not here</p>
+        <p>This copy cannot be embedded. Open it on <span data-ext-site>{first.site}</span> to watch.</p>
+        <a class="pbtn-link" data-ext-open href={first.open} target="_blank" rel="noopener noreferrer">Open on <span data-ext-site>{first.site}</span> &#8599;</a>
+      </div>
+    </div>
+    <div class="cp" role="group" aria-label={`Choose a copy of game ${game.set}`} hidden={copies.length < 2}>
+      {copies.map((c, ci) => (
+        <button type="button" data-embed={sources[ci].embed ?? ''} data-adapter={sources[ci].adapter} data-open={c.url} data-label={sources[ci].label} data-site={sources[ci].site} aria-pressed={ci === firstIndex ? 'true' : 'false'}>
+          {kindName(c)}{pickerSub(c) && <small>{pickerSub(c)}</small>}
+        </button>
+      ))}
+    </div>
+    <a class="openlink" data-openlink hidden={!first.embed} href={first.open} target="_blank" rel="noopener noreferrer">Open on {first.site} &#8599;</a>
+  </div>
+)}
+<script>
+  // Client adapters: how each adapter id turns a tap into a player. 'external' has no mount (link out only).
+  const adapters = {
+    youtube: (src) => src + (src.includes('?') ? '&' : '?') + 'autoplay=1',
+    'archive-org': (src) => src,
+  };
+
+  function unmount(ply) {
+    ply.querySelector('iframe')?.remove();
+    const copy = ply.closest('.js-only')?.querySelector('.cp button[aria-pressed="true"]');
+    show(ply, copy);
+  }
+
+  // Show the facade for an embeddable copy, the "plays elsewhere" panel otherwise.
+  function show(ply, copyButton) {
+    const embeddable = Boolean(copyButton?.dataset.embed);
+    ply.querySelector('.facade').hidden = !embeddable || Boolean(ply.querySelector('iframe'));
+    ply.querySelector('.ext').hidden = embeddable;
+    if (!copyButton) return;
+    // One open-on-site action: the panel button when the copy cannot play here, the link under the switcher when it can.
+    const link = ply.closest('.js-only').querySelector('[data-openlink]');
+    link.hidden = !embeddable;
+    link.href = copyButton.dataset.open;
+    link.textContent = `Open on ${copyButton.dataset.site} \u2197`;
+    ply.dataset.src = copyButton.dataset.embed;
+    ply.dataset.adapter = copyButton.dataset.adapter;
+    ply.querySelector('[data-psrc]').textContent = copyButton.dataset.label;
+    ply.querySelector('[data-ext-open]').href = copyButton.dataset.open;
+    ply.querySelectorAll('[data-ext-site]').forEach((n) => { n.textContent = copyButton.dataset.site; });
+    ply.querySelector('.ext .ptitle').textContent = `Plays on ${copyButton.dataset.site}, not here`;
+  }
+
+  function mount(ply) {
+    const toSrc = adapters[ply.dataset.adapter];
+    if (!toSrc || !ply.dataset.src) return;
+    ply.querySelector('iframe')?.remove();
+    const frame = document.createElement('iframe');
+    frame.title = ply.dataset.title;
+    frame.allow = 'accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen';
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.src = toSrc(ply.dataset.src);
+    ply.append(frame);
+    frame.focus();
+    ply.querySelector('.facade').hidden = true;
+  }
+
+  document.querySelectorAll('.ply .facade').forEach((button) => {
+    button.addEventListener('click', () => mount(button.closest('.ply')));
+  });
+
+  document.querySelectorAll('.cp button').forEach((button) => {
+    button.addEventListener('click', () => {
+      const wrap = button.closest('.js-only');
+      const ply = wrap.querySelector('.ply');
+      const playing = Boolean(ply.querySelector('iframe'));
+      wrap.querySelectorAll('.cp button').forEach((o) => o.setAttribute('aria-pressed', String(o === button)));
+      ply.querySelector('iframe')?.remove();
+      show(ply, button);
+      if (playing && button.dataset.embed) mount(ply);
+    });
+  });
+
+  // Switching games stops the video of the game you left.
+  document.addEventListener('bw:game', (e) => {
+    document.querySelectorAll('section.game').forEach((g) => {
+      if (g.dataset.game !== String(e.detail)) g.querySelectorAll('.ply').forEach((p) => { if (p.querySelector('iframe')) unmount(p); });
+    });
+  });
+</script>

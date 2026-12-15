@@ -1,9 +1,10 @@
+import { inDisplayOrder } from '../catalog/sides.js';
 import { bestGrade } from '../catalog/grades.js';
 import { itemYear } from '../catalog/itemYear.js';
+import { byKindDateId, shardKey } from '../../src/lib/search.js';
 
 const RACES = ['T', 'P', 'Z'];
 const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const byDateThenId = (a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.id.localeCompare(b.id);
 const refId = (refs, type) => (refs ?? []).find((r) => r.startsWith(`${type}:`))?.slice(type.length + 1) ?? null;
 /** Event id of an item: an event: ref, else the event part of any match:<event>/<match> ref. */
 const eventRefOf = (links) => {
@@ -29,9 +30,13 @@ const leagueAka = (event, seriesById) => {
   return [s?.name, ...(s?.aliases ?? []), event.league].filter(Boolean);
 };
 
+/** `match` is already in display order (inDisplayOrder), so players and races are used as they come. */
 function gameRecord(match, game, ctx) {
   const event = ctx.events.get(match.event);
-  const names = match.players.map((id) => ctx.players.get(id)?.name ?? null);
+  const nameOfId = (id) => ctx.players.get(id)?.name ?? null;
+  const { players } = match;
+  const names = players.map(nameOfId);
+  const races = [game.races?.[0] ?? null, game.races?.[1] ?? null];
   return {
     id: `game:${match.event}/${match.id}#${game.set}`,
     kind: 'game',
@@ -40,10 +45,10 @@ function gameRecord(match, game, ctx) {
     date: match.date,
     stage: [match.stage, match.group && `Group ${match.group}`].filter(Boolean).join(' · ') || null,
     set: game.set,
-    players: match.players,
+    players,
     names,
-    aka: match.players.map((id) => ctx.players.get(id)?.hangul).filter(Boolean).concat(leagueAka(event, ctx.series)),
-    races: game.races ?? [null, null],
+    aka: players.map((id) => ctx.players.get(id)?.hangul).filter(Boolean).concat(leagueAka(event, ctx.series)),
+    races,
     winner: game.winner ?? null,
     event: event.id,
     eventName: event.name,
@@ -93,13 +98,22 @@ function resolveIn(ctx, catalog, ref) {
   return record ? { type, record } : null;
 }
 
+/** Split a record list into year shards: { manifest: { labels, shards: [{key, count}] }, shards: Map(key -> records) }. */
+export function shardRecords({ records, labels }) {
+  const shards = new Map();
+  for (const r of records) shards.set(shardKey(r), [...(shards.get(shardKey(r)) ?? []), r]);
+  const keys = [...shards.keys()].sort((a, b) => (a === 'none') - (b === 'none') || a.localeCompare(b));
+  return { manifest: { labels, shards: keys.map((key) => ({ key, count: shards.get(key).length })) }, shards };
+}
+
 /** The prebuilt search data: flat record list (games first by date, then items) plus id -> display-name labels. */
 export function buildRecords(catalog) {
   const ctx = { events: byId(catalog.events), players: byId(catalog.players), maps: byId(catalog.maps), series: byId(catalog.series ?? []) };
   ctx.resolve = (ref) => resolveIn(ctx, catalog, ref);
-  const games = catalog.matches.flatMap((m) => m.games.map((g) => gameRecord(m, g, ctx)));
+  const nameOfId = (id) => ctx.players.get(id)?.name ?? null;
+  const games = catalog.matches.map((m) => inDisplayOrder(m, nameOfId)).flatMap((m) => m.games.map((g) => gameRecord(m, g, ctx)));
   const items = (catalog.items ?? []).map((i) => itemRecord(i, ctx));
-  const records = [...games.sort(byDateThenId), ...items.sort(byDateThenId)];
+  const records = [...games, ...items].sort(byKindDateId);
   const labels = { player: {}, map: {}, league: {} };
   for (const r of records) {
     r.players.filter(Boolean).forEach((id) => { labels.player[id] = ctx.players.get(id)?.name ?? id; });

@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import { href } from '../lib/catalog.js';
+---
+<Base title="Page not found" noindex description="This page is not in the Brood War Archive. Try the home page, the event list or the search.">
+  <section class="nf">
+    <p class="kicker">Error 404</p>
+    <h1>Game not found</h1>
+    <p class="nf-lead">That page is not in the archive. It may have moved, or the link may be mistyped.</p>
+    <p class="nf-actions">
+      <a class="btn" href={href('')}>Home</a>
+      <a class="btn alt" href={href('find/')}>Find a game</a>
+      <a class="btn alt" href={href('events/')}>All events</a>
+    </p>
+  </section>
+</Base>

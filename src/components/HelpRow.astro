@@ -1,0 +1,27 @@
+---
+// One record with gaps (an event or a match), once, with a prefilled issue-form button per kind of gap.
+import { href, shownName, dotted, stageOf, REPO_URL } from '../lib/catalog.js';
+import { formUrl, FORM_LABELS } from '../lib/help.js';
+
+const { record: r, eventName } = Astro.props;
+const players = r.isMatch ? r.rec.players.map(shownName).join(' vs ') : '';
+const label = r.isMatch ? (eventName ? dotted(players, stageOf(r.rec)) : players) : r.rec.name;
+const recordHref = href(r.isMatch ? `matches/${r.event}/${r.id}/` : `events/${r.id}/`);
+---
+<li class="helprow" data-tier={r.tier} data-record={r.recordId}>
+  <a class="row" href={recordHref}>
+    <span class="when">{eventName ? dotted(r.tier, r.year, eventName) : stageOf(r.rec)}</span>
+    <span class="sb plain">{label}</span>
+    <span class="info">{r.details.join(' · ')}</span>
+  </a>
+  <span class="helpbtns">
+    {r.forms.map((form) => (
+      <a class="helpbtn" href={formUrl(REPO_URL, form, { recordId: r.recordId })} rel="noopener noreferrer">{FORM_LABELS[form]} <span class="vh">for {r.recordId}</span></a>
+    ))}
+  </span>
+</li>
+<style>
+  .helprow{display:grid;gap:.3rem;margin:.4rem 0}
+  .helprow .row{margin:0}
+  .helpbtns{display:flex;flex-wrap:wrap;gap:.4rem}
+</style>

@@ -1,0 +1,23 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PagedGames from '../../../components/PagedGames.astro';
+import Race from '../../../components/Race.astro';
+import { allPlayers, gamesOfPlayer, flattenGroups, href } from '../../../lib/catalog.js';
+import { PAGE_SIZE, pageTitle } from '../../../lib/paging.js';
+
+// Games are paged (page 1 = /players/<id>/, page 2 = /players/<id>/2/ ...), newest event first.
+export function getStaticPaths({ paginate }) {
+  return allPlayers.flatMap((player) =>
+    paginate(flattenGroups(gamesOfPlayer(player.id)), { params: { id: player.id }, props: { player }, pageSize: PAGE_SIZE.games }));
+}
+const { player, page } = Astro.props;
+const base = href(`players/${player.id}/`);
+const name = player.name ?? player.id;
+---
+<Base title={pageTitle(name, page)} nav="players">
+  <p class="crumbs"><a href={href('players/')}>&larr; All players</a></p>
+  <p class="kicker">Player</p>
+  <h1 class="pn">{name}</h1>
+  <p class="meta">{player.hangul && <><span lang="ko">{player.hangul}</span> · </>}Usual race: <Race race={player.race ?? null} /></p>
+  <PagedGames page={page} base={base} subject={player} kind="player" focus={player.id} empty="No games recorded for this player yet." />
+</Base>

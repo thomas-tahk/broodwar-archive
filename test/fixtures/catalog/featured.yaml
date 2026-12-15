@@ -2,5 +2,6 @@
 featured:
   - ref: event:fixture-league
     blurb: Fixture blurb
+    blurb_safe: Fixture safe blurb
   - ref: series:fixture-series
   - ref: item:fixture-interview

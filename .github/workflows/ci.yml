@@ -21,3 +21,5 @@ jobs:
       - run: npm run validate
       - run: npm test
       - run: npm run build
+      - run: npm run e2e:install
+      - run: npm run e2e

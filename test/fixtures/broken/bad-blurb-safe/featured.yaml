@@ -1,0 +1,5 @@
+# Test fixture — fictional. Not real data.
+featured:
+  - ref: event:fixture-league
+    blurb: Fixture blurb
+    blurb_safe: 5

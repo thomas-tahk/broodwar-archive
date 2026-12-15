@@ -1,0 +1,53 @@
+---
+// Help wanted (issue #17, paged per event in #27): totals by kind of gap, then one row per event. Open an event to see its gaps.
+import Base from '../../layouts/Base.astro';
+import { events, allMatches, href } from '../../lib/catalog.js';
+import { helpByEvent, gapCounts, splitEventRecords, GAP_TYPES } from '../../lib/help.js';
+
+const groups = helpByEvent(events, allMatches);
+const counts = gapCounts(groups);
+const sections = GAP_TYPES.map((t) => ({ ...t, count: counts[t.key] }));
+const noun = (records) => {
+  const { own, matches } = splitEventRecords(records);
+  const n = matches.length;
+  const parts = [n > 0 && `${n} ${n === 1 ? 'match' : 'matches'} with gaps`, own && own.details.join(' · ')].filter(Boolean);
+  return parts.join(' · ');
+};
+---
+<Base title="Help wanted" nav="help">
+  <p class="kicker">Brood War broadcast archive</p>
+  <h1>Help wanted</h1>
+  <p class="meta">Every gap is something you can help fill. Pick an event to see what is missing. Biggest events first.</p>
+  <ul class="helpcounts" aria-label="Gap totals">
+    {sections.filter((s) => s.count > 0).map((s) => <li data-gap={s.key} data-count={s.count}><b>{s.count}</b> {(s.count === 1 ? s.one : s.title).toLowerCase()}</li>)}
+  </ul>
+  {groups.every((g) => g.records.length === 0) && <p class="state">No known gaps right now. Nothing is missing from the catalog.</p>}
+  <h2>Events</h2>
+  {groups.length === 0 ? <p class="state">No events in the catalog yet.</p> : (
+    <ul class="rows">
+      {groups.map(({ event, records }) => (
+        <li data-event={event.id}>
+          {records.length > 0 ? (
+            <a class="row" href={href(`help-wanted/${event.id}/`)}>
+              <span class="when">{event.tier} · {event.year || 'Undated'}</span>
+              <span class="sb plain">{event.name}</span>
+              <span class="info">{noun(records)}</span>
+            </a>
+          ) : (
+            <a class="row" href={href(`events/${event.id}/`)}>
+              <span class="when">{event.tier} · {event.year || 'Undated'}</span>
+              <span class="sb plain">{event.name}</span>
+              <span class="info"><span class="done">Complete</span></span>
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  )}
+  <style>
+    .helpcounts{list-style:none;margin:1rem 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5rem}
+    .helpcounts li{border:2px solid var(--accent2);padding:.5rem .7rem}
+    .helpcounts b{display:block;font:700 1.8rem "Barlow Condensed",sans-serif;color:var(--accent)}
+    .done{background:var(--gA);color:#000;font-weight:800;text-transform:uppercase;font-size:.8rem;letter-spacing:.04em;padding:.1rem .5rem}
+  </style>
+</Base>

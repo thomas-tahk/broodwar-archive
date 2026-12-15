@@ -18,7 +18,7 @@ const buildEvent = (catalogDir) => {
 };
 const cells = (html) => (html.match(/<a class="gcell"[\s\S]*?<\/a>/g) ?? []);
 const find = (html, match, set) => {
-  const c = cells(html).find((a) => a.includes(`/matches/fixture-league/${match}/"`) && a.includes(`data-set="${set}"`));
+  const c = cells(html).find((a) => a.includes(`/matches/fixture-league/${match}/#game-${set}"`) && a.includes(`data-set="${set}"`));
   assert.ok(c, `cell ${match} G${set}`);
   return c;
 };

@@ -120,9 +120,9 @@ const mini = (over = {}) => ({
 test('null player keeps positions: names/players stay aligned, facets skip the null', () => {
   const { records } = buildRecords(mini());
   const g = records[0];
-  assert.deepEqual(g.players, [null, 'alpha']);
-  assert.deepEqual(g.names, [null, 'Alpha']);
-  assert.equal(g.title, 'Unknown vs Alpha');
+  assert.deepEqual(g.players, ['alpha', null]); // display order is by name, not catalog order (see tools/catalog/sides.js)
+  assert.deepEqual(g.names, ['Alpha', null]);
+  assert.equal(g.title, 'Alpha vs Unknown');
   const s = createSearch(records);
   assert.equal(s('alpha').results.length, 1);
   assert.deepEqual(Object.keys(s('').counts.player), ['alpha']);
@@ -145,4 +145,35 @@ test('item linked only through a match ref inherits event, league, tier, year', 
   const { records } = buildRecords(mini({ items: [item] }));
   const r = records.find((x) => x.kind === 'article');
   assert.deepEqual([r.event, r.league, r.tier, r.year], ['ev', 'ev', 'mid', 2003]);
+});
+
+import { byKindDateId, firstShardKey, pruneSelection } from '../src/lib/search.js';
+import { shardRecords } from '../tools/search/records.js';
+
+test('shardRecords: every record lands in its year shard, undated last, counts match', () => {
+  const recs = [rec({ id: 'a', year: 2002 }), rec({ id: 'b', year: 2001 }), rec({ id: 'c', year: null }), rec({ id: 'd', year: 2002 })];
+  const { manifest, shards } = shardRecords({ records: recs, labels: { player: {} } });
+  assert.deepEqual(manifest.shards, [{ key: '2001', count: 1 }, { key: '2002', count: 2 }, { key: 'none', count: 1 }]);
+  assert.deepEqual(shards.get('2002').map((r) => r.id), ['a', 'd']);
+  assert.deepEqual(manifest.labels, { player: {} });
+});
+
+test('firstShardKey: newest named year, else newest year, else first shard', () => {
+  const keys = ['1999', '2001', '2015', 'none'];
+  assert.equal(firstShardKey(keys, ['2001', '1999']), '2001');
+  assert.equal(firstShardKey(keys, ['1850']), '2015');
+  assert.equal(firstShardKey(keys), '2015');
+  assert.equal(firstShardKey(['none']), 'none');
+});
+
+test('pruneSelection drops unknown values, keeps facets it cannot vouch for', () => {
+  const out = pruneSelection({ year: ['1999', '2001'], kind: ['x'] }, { year: ['2001'] });
+  assert.deepEqual(out, { year: ['2001'], kind: ['x'] });
+});
+
+test('merging shards and sorting gives the same order as buildRecords', () => {
+  const built = buildRecords(loadCatalog('test/fixtures/catalog'));
+  const { shards } = shardRecords(built);
+  const merged = [...shards.values()].reverse().flat().sort(byKindDateId);
+  assert.deepEqual(merged.map((r) => r.id), built.records.map((r) => r.id));
 });

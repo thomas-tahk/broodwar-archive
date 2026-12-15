@@ -1,0 +1,44 @@
+---
+import Base from '../../../layouts/Base.astro';
+import MissingPanel from '../../../components/MissingPanel.astro';
+import GapGrid from '../../../components/GapGrid.astro';
+import PagedSection from '../../../components/PagedSection.astro';
+import Season from '../../../components/Season.astro';
+import ItemList from '../../../components/ItemList.astro';
+import Sources from '../../../components/Sources.astro';
+import { events, series, matchesOf, matchesInRoundOrder, href } from '../../../lib/catalog.js';
+import { PAGE_SIZE, pageTitle } from '../../../lib/paging.js';
+
+// A big event pages its matches in round order (page 1 = /events/<id>/, page 2 = /events/<id>/2/ ...).
+export function getStaticPaths({ paginate }) {
+  return events.flatMap((event) => {
+    const matches = matchesOf(event.id);
+    return paginate(matchesInRoundOrder(matches), { params: { id: event.id }, props: { event, matches }, pageSize: PAGE_SIZE.matches });
+  });
+}
+const { event, matches, page } = Astro.props;
+const first = page.currentPage === 1;
+const final = first ? matches.find((m) => m.stage === 'Final') ?? null : null;
+const base = href(`events/${event.id}/`);
+// Only the facts we have: an unrecorded one is left out, never printed as "Unknown".
+const facts = [event.year, event.broadcaster && `Broadcaster: ${event.broadcaster}`, event.sponsor && `Sponsor: ${event.sponsor}`, event.organizer && `Organizer: ${event.organizer}`].filter(Boolean);
+const linkedSeries = series.get(event.series);
+const hasMeta = facts.length > 0 || linkedSeries || event.expected_games != null;
+---
+<Base title={pageTitle(event.name, page)} nav="events">
+  <p class="crumbs"><a href={href('')}>&larr; Home</a></p>
+  <p class="kicker">Event{event.league && ` // ${event.league}`}</p>
+  <h1>{event.name}</h1>
+  {hasMeta && <p class="meta">
+    {facts.join(' · ')}
+    {linkedSeries && <>{facts.length > 0 && ' · '}Series: <a href={href(`series/${event.series}/`)}>{linkedSeries.name}</a></>}
+    {event.expected_games != null && <>{(facts.length > 0 || linkedSeries) && ' · '}Expected games: {event.expected_games}</>}
+  </p>}
+  {first && <MissingPanel record={event} matches={matches} />}
+  <PagedSection page={page} base={base} label="Match pages" range={{ one: 'match', many: 'matches', size: PAGE_SIZE.matches, tail: ', in round order' }}>
+    <Season event={event} matches={page.data} final={final} />
+  </PagedSection>
+  <GapGrid event={event} matches={page.data} all={matches} last={page.currentPage === page.lastPage} />
+  {first && <ItemList ref={`event:${event.id}`} />}
+  {first && <Sources sources={event.sources} fieldSources={event.field_sources} />}
+</Base>

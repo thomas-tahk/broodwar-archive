@@ -1,0 +1,39 @@
+---
+// Help wanted for one event (issue #27): every record of the event with a gap, once, paged. Events with no gaps have no page.
+import Base from '../../../layouts/Base.astro';
+import HelpRow from '../../../components/HelpRow.astro';
+import PagedSection from '../../../components/PagedSection.astro';
+import { events, allMatches, href, REPO_URL } from '../../../lib/catalog.js';
+import { helpByEvent, splitEventRecords, formUrl, FORM_LABELS } from '../../../lib/help.js';
+import { PAGE_SIZE, showingText, pageTitle } from '../../../lib/paging.js';
+
+export function getStaticPaths({ paginate }) {
+  return helpByEvent(events, allMatches)
+    .filter((g) => g.records.length > 0)
+    .flatMap((g) => {
+      const { own, matches } = splitEventRecords(g.records);
+      return paginate(matches, { params: { event: g.event.id }, props: { event: g.event, own }, pageSize: PAGE_SIZE.help });
+    });
+}
+const { event, own, page } = Astro.props;
+const hasMatches = allMatches.some((m) => m.event === event.id);
+const base = href(`help-wanted/${event.id}/`);
+---
+<Base title={pageTitle(`Help wanted: ${event.name}`, page)} nav="help">
+  <p class="crumbs"><a href={href('help-wanted/')}>&larr; Help wanted</a></p>
+  <p class="kicker">Help wanted</p>
+  <h1>{event.name}</h1>
+  {own && (
+    <p class="note" data-own-gap>
+      <b>Event details:</b> {own.details.join(' · ')}.
+      {own.forms.map((form) => <a class="helpbtn" href={formUrl(REPO_URL, form, { recordId: own.recordId })} rel="noopener noreferrer">{FORM_LABELS[form]} <span class="vh">for {own.recordId}</span></a>)}
+    </p>
+  )}
+  <p class="meta">{page.total === 0 ? (hasMatches ? 'No match in this event has gaps.' : 'No matches catalogued yet.') : `${page.total} ${page.total === 1 ? 'match has' : 'matches have'} gaps.`} <a href={href(`events/${event.id}/`)}>Open the event page</a>.
+    {page.lastPage > 1 && <> Showing {showingText('match', 'matches', page.currentPage, PAGE_SIZE.help, page.total, { withTotal: false })}.</>}</p>
+  <PagedSection page={page} base={base} label="Gap pages">
+    <ul class="rows">
+      {page.data.map((r) => <HelpRow record={r} />)}
+    </ul>
+  </PagedSection>
+</Base>

@@ -1,0 +1,34 @@
+---
+// Everything the home timeline holds for one year (the home page shows only the first few), paged.
+import Base from '../../../layouts/Base.astro';
+import PagedSection from '../../../components/PagedSection.astro';
+import { href, kindLabel } from '../../../lib/catalog.js';
+import { timeline, capYear, yearCounts } from '../../../lib/home.js';
+import { PAGE_SIZE, showingText, pageTitle } from '../../../lib/paging.js';
+
+// Only years the home page trims get a page, so every built year page is linked from home.
+export function getStaticPaths({ paginate }) {
+  return timeline().filter((y) => capYear(y).hidden > 0).map((y) => ({ y, counts: capYear(y) })).flatMap(({ y, counts }) => {
+    const entries = [...y.bands.map((e) => ({ ...e, band: true })), ...y.chips];
+    return paginate(entries, { params: { year: String(y.year ?? 'unknown') }, props: { year: y.year, counts }, pageSize: PAGE_SIZE.years });
+  });
+}
+const { year, counts, page } = Astro.props;
+const label = year ?? 'Undated';
+const bands = page.data.filter((e) => e.band);
+const chips = page.data.filter((e) => !e.band);
+---
+<Base title={pageTitle(String(label), page)} nav="home" description={`${label}: ${yearCounts(counts)} in the Brood War Archive.`}>
+  <p class="crumbs"><a href={href('')}>&larr; Home</a></p>
+  <p class="kicker">Browse by year</p>
+  <h1>{label}</h1>
+  <p class="meta">{yearCounts(counts)}.{page.lastPage > 1 && <> Showing {showingText('entry', 'entries', page.currentPage, PAGE_SIZE.years, page.total, { withTotal: false })}.</>}</p>
+  <PagedSection page={page} base={href(`years/${year ?? 'unknown'}/`)} label="Year pages">
+  {bands.map((b) => <a class="band" href={b.href}>{b.label}</a>)}
+  {chips.length > 0 && (
+    <ul class="chips">
+      {chips.map((c) => <li><a href={c.href}>{c.label}<span class="mute"> · {kindLabel(c.kind)}</span></a></li>)}
+    </ul>
+  )}
+  </PagedSection>
+</Base>

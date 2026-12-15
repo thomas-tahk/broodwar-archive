@@ -4,10 +4,13 @@ import GradeBadge from '../../../components/GradeBadge.astro';
 import MatchHero from '../../../components/MatchHero.astro';
 import MissingPanel from '../../../components/MissingPanel.astro';
 import QualityLegend from '../../../components/QualityLegend.astro';
+import Lang from '../../../components/Lang.astro';
+import Player from '../../../components/Player.astro';
 import Race from '../../../components/Race.astro';
 import ItemList from '../../../components/ItemList.astro';
 import Sources from '../../../components/Sources.astro';
-import { allMatches, events, maps, playerOf, hasPlayer, host, href, embedOf, siteName, lengthOf, COPY_KINDS } from '../../../lib/catalog.js';
+import { allMatches, events, maps, playerOf, hasPlayer, href, embedOf, siteName, COPY_KINDS, shownName, NONE, stageOf, nextMatchOf, winnerScore } from '../../../lib/catalog.js';
+import { missingItems } from '../../../lib/help.js';
 import { bestGrade } from '../../../../tools/catalog/grades.js';
 
 export function getStaticPaths() {
@@ -17,88 +20,85 @@ const { match } = Astro.props;
 const event = events.find((e) => e.id === match.event);
 const sides = match.players.map(playerOf);
 const [a, b] = sides;
-const raceOf = (g, i) => g.races?.[i] ?? null;
-const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : 'Unknown');
+const mapName = (g) => (g.map ? maps.get(g.map)?.name ?? g.map : NONE);
 const mapVersion = (g) => (g.map ? maps.get(g.map)?.version ?? null : null);
-const winnerName = (g) => (g.winner ? playerOf(g.winner).name ?? 'Unknown' : 'Unknown');
+const winnerName = (g) => (g.winner ? playerOf(g.winner).name ?? NONE : NONE);
 const kindName = (c) => COPY_KINDS[c.kind] ?? c.kind;
-const pickerSub = (c) => [c.resolution, c.fps != null ? `${c.fps} fps` : null, lengthOf(c)].filter(Boolean).join(' · ') || 'Details unknown';
-const playable = (g) => (g.copies ?? []).filter((c) => embedOf(c.url, c.segment));
+const quality = (c) => [c.resolution, c.fps != null && `${c.fps} fps`].filter(Boolean).join(' @ ');
+const nextMatch = nextMatchOf(match);
+const listedAsMissing = new Set(missingItems(match).filter((i) => i.form === 'copy').map((i) => i.game));
 const refSources = [
   ...sides.map((p) => ({ label: `Player ${p.name ?? p.id}`, sources: p.sources, fieldSources: p.field_sources })),
   ...[...new Set(match.games.map((g) => g.map).filter(Boolean))].map((id) => ({ label: `Map ${maps.get(id)?.name ?? id}`, sources: maps.get(id)?.sources, fieldSources: maps.get(id)?.field_sources })),
 ].filter((r) => r.sources?.length);
 ---
-<Base title={`${a.name ?? 'Unknown'} vs ${b.name ?? 'Unknown'}`} nav="events">
+<Base title={`${a.name ?? NONE} vs ${b.name ?? NONE}`} nav="events">
   <p class="crumbs"><a href={href(`events/${match.event}/`)}>&larr; {event?.name ?? match.event}</a></p>
   <MatchHero match={match} />
-  <p class="meta">Date: {match.date ?? 'Unknown'} · Format: {match.format ?? 'Unknown'} · Result: {match.winner ? `${playerOf(match.winner).name ?? 'Unknown'} won${match.score ? ` (${match.score})` : ''}` : 'Unknown'}</p>
+  <p class="meta">Date: {match.date ?? NONE} · Format: {match.format ?? NONE}<span class="res"> · Result: {match.winner ? `${shownName(match.winner)} won${winnerScore(match) ? ` (${winnerScore(match)})` : ''}` : NONE}</span></p>
 
-  <MissingPanel record={match} />
-
-  <h2>Games ({match.games.length})</h2>
-  <div class="gs js-only grid" role="group" aria-label="Choose a game">
-    {match.games.map((g, i) => (
-      <button type="button" data-game={g.set} aria-pressed={i === 0 ? 'true' : 'false'}>
-        <span class="cn">Game {g.set} · {mapName(g)}</span>
-        <small>{raceOf(g, 0) ?? '?'} v {raceOf(g, 1) ?? '?'} · won by {winnerName(g)}</small>
-      </button>
-    ))}
+  <div class="watchgrid">
+    <div class="stage">
+      <h2 class="sr">Watch</h2>
+      {match.games.map((g, i) => {
+        const copies = g.copies ?? [];
+        const nextGame = match.games[i + 1];
+        return (
+          <section class="game" id={`game-${g.set}`} data-game={g.set} aria-label={`Game ${g.set}`}>
+            <Player match={match} game={g} mapName={mapName(g)} offerAdd={!listedAsMissing.has(g.set)} />
+            <header>
+              <h3>Game {g.set}</h3>
+              <span class="mono">Map: {g.map && maps.has(g.map) ? <a href={href(`maps/${g.map}/`)}>{mapName(g)}</a> : mapName(g)}{mapVersion(g) && ` (${mapVersion(g)})`}</span>
+              <span class="mono res winner">Winner: {winnerName(g)}</span>
+              <span class="mono">{[0, 1].map((ri) => <Race race={g.races?.[ri] ?? null} />)}</span>
+              <GradeBadge grade={bestGrade(g)} none={copies.length === 0} />
+            </header>
+            <nav class="upnext" aria-label={`After game ${g.set}`}>
+              <h4>Up next</h4>
+              {nextGame
+                ? <a class="un-game" href={`#game-${nextGame.set}`}>Game {nextGame.set} · {mapName(nextGame)}</a>
+                : <span class="un-end">That was the last game of this match.</span>}
+              {nextMatch
+                ? <a class="un-match" href={href(`matches/${nextMatch.event}/${nextMatch.id}/`)}><span>Next match: <span class="res">{nextMatch.players.map((id) => shownName(id)).join(' vs ')} · </span>{stageOf(nextMatch)}</span></a>
+                : nextGame ? null : <><span class="un-end">Last match in {event?.name ?? match.event}.</span> <a class="un-match" href={href(`events/${match.event}/`)}>Back to {event?.name ?? match.event}</a></>}
+            </nav>
+            {copies.length > 0 && (
+              <details class="cdet" open={!copies.some((c) => embedOf(c.url, c.segment))}>
+                <summary>Copy details ({copies.length})</summary>
+                <ul class="copies">
+                  {copies.map((c) => (
+                    <li class="copy">
+                      <GradeBadge grade={c.grade} /> <span class="mono">{kindName(c)}</span>
+                      <dl>
+                        {c.title && <><dt>Title</dt><dd><Lang text={c.title} /></dd></>}
+                        {c.uploader && <><dt>Uploader</dt><dd>{c.uploader}</dd></>}
+                        {quality(c) && <><dt>Quality</dt><dd>{quality(c)}</dd></>}
+                        {c.grade_note && <><dt>Grade note</dt><dd>{c.grade_note}</dd></>}
+                        <dt>Segment</dt><dd>{c.segment ? `${c.segment.start} – ${c.segment.end}` : 'Whole upload'}</dd>
+                      </dl>
+                      <a class={`watch ${embedOf(c.url, c.segment) ? '' : 'nojs-link'}`} href={c.url} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${siteName(c.url)}: game ${g.set}, ${kindName(c)}, grade ${c.grade ?? 'ungraded'}`}>Open on {siteName(c.url)} &#8599;</a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+        );
+      })}
+    </div>
+    <aside class="rundown" aria-label="Rundown">
+      <h2>Games ({match.games.length})</h2>
+      <div class="gs js-only grid" role="group" aria-label="Choose a game">
+        {match.games.map((g, i) => (
+          <button type="button" data-game={g.set} aria-pressed={i === 0 ? 'true' : 'false'}>
+            <span class="cn">Game {g.set} · {mapName(g)}</span>
+            <small>{g.races?.[0] ?? '?'} v {g.races?.[1] ?? '?'}<span class="res"> · won by <span class="winner">{winnerName(g)}</span></span></small>
+          </button>
+        ))}
+      </div>
+    </aside>
   </div>
-
-  {match.games.map((g) => {
-    const copies = g.copies ?? [];
-    const options = playable(g);
-    const first = options[0];
-    return (
-      <section class="game" id={`game-${g.set}`} data-game={g.set} aria-label={`Game ${g.set}`}>
-        <header>
-          <h3>Game {g.set}</h3>
-          <span class="mono">Map: {g.map && maps.has(g.map) ? <a href={href(`maps/${g.map}/`)}>{mapName(g)}</a> : mapName(g)}{mapVersion(g) && ` (${mapVersion(g)})`}</span>
-          <span class="mono">Winner: {winnerName(g)}</span>
-          <span class="mono">{sides.map((_, i) => <Race race={raceOf(g, i)} />)}</span>
-          <GradeBadge grade={bestGrade(g)} none={copies.length === 0} />
-        </header>
-        {g.lost && <p class="nocopy">Footage known lost.</p>}
-        {copies.length === 0 && !g.lost && <p class="nocopy">No copy known.</p>}
-        {first && (
-          <div class="js-only">
-            <div class="ply">
-              <iframe title={`Game ${g.set} video player`} data-src={embedOf(first.url, first.segment)} loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-            </div>
-            <div class="cp" role="group" aria-label={`Choose a copy of game ${g.set}`}>
-              {options.map((c, ci) => (
-                <button type="button" data-embed={embedOf(c.url, c.segment)} data-open={c.url} data-site={siteName(c.url)} aria-pressed={ci === 0 ? 'true' : 'false'}>
-                  {kindName(c)}<small>{pickerSub(c)}</small>
-                </button>
-              ))}
-            </div>
-            <a class="openlink" data-openlink href={first.url} target="_blank" rel="noopener noreferrer">Open on {siteName(first.url)} &#8599;</a>
-          </div>
-        )}
-        {copies.length > 0 && (
-          <details class="cdet" open={!first}>
-            <summary>Copy details ({copies.length})</summary>
-            <ul class="copies">
-              {copies.map((c) => (
-                <li class="copy">
-                  <GradeBadge grade={c.grade} /> <span class="mono">{kindName(c)}</span>
-                  <dl>
-                    <dt>Title</dt><dd>{c.title ?? 'Unknown'}</dd>
-                    <dt>Uploader</dt><dd>{c.uploader ?? 'Unknown'}</dd>
-                    <dt>Quality</dt><dd>{c.resolution ?? 'Unknown'} @ {c.fps != null ? `${c.fps} fps` : 'Unknown fps'}</dd>
-                    <dt>Grade note</dt><dd>{c.grade_note ?? 'Unknown'}</dd>
-                    <dt>Segment</dt><dd>{c.segment ? `${c.segment.start} – ${c.segment.end}` : 'Whole upload / unknown'}</dd>
-                  </dl>
-                  <a class="watch" href={c.url} target="_blank" rel="noopener noreferrer" aria-label={`Watch game ${g.set}, ${kindName(c)}, grade ${c.grade ?? 'ungraded'}, on ${host(c.url)}`}>Watch on {host(c.url)} &#8599;</a>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </section>
-    );
-  })}
+  <MissingPanel record={match} />
   <QualityLegend />
   <ItemList ref={`match:${match.event}/${match.id}`} />
   <Sources sources={match.sources} fieldSources={match.field_sources} />
@@ -107,10 +107,6 @@ const refSources = [
   (function () {
     var pickers = document.querySelectorAll('.gs button');
     var games = document.querySelectorAll('section.game');
-    function load(game) {
-      var f = game.querySelector('iframe');
-      if (f && !f.getAttribute('src')) f.setAttribute('src', f.dataset.src);
-    }
     function select(set) {
       var found = false;
       games.forEach(function (g) { if (g.dataset.game === String(set)) found = true; });
@@ -119,21 +115,22 @@ const refSources = [
       games.forEach(function (g) {
         var on = g.dataset.game === String(set);
         g.hidden = !on;
-        if (on) load(g);
       });
+      document.dispatchEvent(new CustomEvent('bw:game', { detail: String(set) }));
+      return found;
     }
     pickers.forEach(function (b) { b.addEventListener('click', function () { select(b.dataset.game); history.replaceState(null, '', '#game-' + b.dataset.game); }); });
-    document.querySelectorAll('.cp button').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var game = b.closest('section.game');
-        game.querySelectorAll('.cp button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
-        game.querySelector('iframe').setAttribute('src', b.dataset.embed);
-        var link = game.querySelector('[data-openlink]');
-        link.href = b.dataset.open;
-        link.textContent = 'Open on ' + b.dataset.site + ' \u2197';
-      });
-    });
-    if (games.length) select((location.hash.match(/^#game-(\d+)$/) || [])[1] || games[0].dataset.game);
+    function fromHash(e) {
+      var hash = location.hash;
+      var set = (hash.match(/^#game-(\d+)$/) || [])[1];
+      if (e && e.type === 'hashchange' && hash && !set) return;
+      var found = select(set || games[0].dataset.game);
+      if (set && found) document.querySelector('section.game:not([hidden])').scrollIntoView();
+    }
+    if (games.length) {
+      fromHash();
+      window.addEventListener('hashchange', fromHash);
+    }
   })();
 </script>
 </Base>

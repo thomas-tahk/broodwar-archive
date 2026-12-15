@@ -2,7 +2,7 @@
 
 A public, community catalog of every surviving copy of televised Korean StarCraft: Brood War broadcasts. Each copy is graded for quality, and the gaps (matches with no good copy) are made visible.
 
-We **link only. We never host video.**
+**Policy: the archive keeps its own copy of everything it catalogs**, so a game stays watchable even if the original source disappears. The plan is to store every file privately first, and to serve a copy from the archive when no official copy is online. File hosting is not live yet (it is planned for milestone 4): today the site links to and embeds copies hosted elsewhere.
 
 First event: **2001 SKY OSL**.
 
@@ -28,4 +28,4 @@ npm run validate
 npm run dev
 ```
 
-Other scripts: `npm test`, `npm run build`, `npm run preview`. Optional: `node test/e2e-screens.cjs` takes screenshots (Playwright is a devDependency, installed by `npm install`; you may need `npx playwright install chromium` once). Screenshots go to a temp folder unless `OUT` is set.
+Other scripts: `npm test`, `npm run build`, `npm run preview`, `npm run bench:scale`. `npm run e2e` builds the real and fixture catalogs, serves `dist/` under `SITE_BASE`, and builds a small synthetic catalog big enough to page, and runs the Playwright specs in `test/e2e/` (run `npm run e2e:install` once for the browser). Screenshots go to a temp folder unless `OUT` is set. See `.claude/skills/verify/SKILL.md`.

@@ -64,7 +64,7 @@ games:
     winner: boxer           # or null
     lost: false             # true = footage known lost (grade X); needs a source
     copies:                 # every known copy of this game's footage; [] if none known
-      - url: https://...    # required; a link only — we never host video
+      - url: https://...    # required; link to the original; the archive's own copy comes in M4
         kind: ogn-official  # ogn-official | ogn-ai-upscale | fan-upload | torrent | other
         title: null
         uploader: null
@@ -94,7 +94,7 @@ sources: [{url: https://...}]
 
 ## Item (anything that is not a match)
 
-Articles, interviews, photo sets, replay packs, showmatch VODs, documents. **Link only, never hosted** (spec section 11).
+Articles, interviews, photo sets, replay packs, showmatch VODs, documents. **Link to the original; the archive's own copy comes in M4** (spec sections 1 and 6).
 
 ```yaml
 id: example-interview
@@ -121,6 +121,7 @@ sources: [{url: https://...}]
 featured:
   - ref: event:2001-sky-osl
     blurb: optional one line, or omit
+    blurb_safe: optional spoiler-free line, shown when results are hidden; without it the blurb hides
 ```
 
 ## Tier rule

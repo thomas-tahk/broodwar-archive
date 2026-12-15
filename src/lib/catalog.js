@@ -1,11 +1,14 @@
+import { inDisplayOrder } from '../../tools/catalog/sides.js';
 import path from 'node:path';
 import { loadCatalog } from '../../tools/catalog/load.js';
 
 const dir = path.resolve(process.cwd(), process.env.CATALOG_DIR || 'catalog');
-const catalog = loadCatalog(dir);
+const loaded = loadCatalog(dir);
 
 const byId = (list) => new Map(list.map((x) => [x.id, x]));
-const players = byId(catalog.players);
+const players = byId(loaded.players);
+// Sides of every match go into display order once, here (see tools/catalog/sides.js); nothing downstream re-orders.
+const catalog = { ...loaded, matches: loaded.matches.map((m) => inDisplayOrder(m, (id) => players.get(id)?.name ?? null)) };
 export const maps = byId(catalog.maps);
 export const allPlayers = [...catalog.players].sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
 export const allMaps = [...catalog.maps].sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
@@ -59,8 +62,15 @@ export function playerOf(id) {
   return players.get(id) ?? { id, name: null, hangul: null, race: null };
 }
 
-/** Display name for a player id; 'Unknown' when no name is known. */
+/** Printed for a value nobody has recorded. Never the word "Unknown". */
+export const NONE = '\u2014';
+/** "a · b" without the empty parts. */
+export const dotted = (...parts) => parts.filter(Boolean).join(' \u00b7 ');
+
+/** Sort and search key for a player id: the name, or 'Unknown' when none is recorded. Not for display: use shownName. */
 export const nameOf = (id) => playerOf(id).name ?? 'Unknown';
+/** Name to print: a dash when none is known ('Unknown' stays a search/sort key only, never shown as data). */
+export const shownName = (id) => playerOf(id).name ?? NONE;
 
 export function host(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
@@ -72,16 +82,16 @@ export function href(p) {
 }
 
 /** "Round of 8 · Group A" style stage line for a match. */
-export const stageOf = (m) => [m.stage ?? 'Stage unknown', m.group && `Group ${m.group}`].filter(Boolean).join(' · ');
+export const stageOf = (m) => dotted(m.stage, m.group && `Group ${m.group}`);
 
 export const REPO_URL = 'https://github.com/thomas-tahk/broodwar-archive';
 
-/** "2001.12.28" style date; unknown stays unknown. */
-export const ymd = (d) => (d ? d.replaceAll('-', '.') : 'Date unknown');
+/** "2001.12.28" style date; empty when undated. */
+export const ymd = (d) => (d ? d.replaceAll('-', '.') : '');
 
 const STAGE_ORDER = ['Round of 16', 'Round of 8', 'Semifinal', 'Third place', 'Final'];
 /** Tab a match belongs to: tiebreakers sit with their round. */
-export const stageTabOf = (m) => (m.stage ?? 'Stage unknown').replace(/ tiebreaker$/, '');
+export const stageTabOf = (m) => (m.stage ?? 'Other').replace(/ tiebreaker$/, '');
 const stageRank = (s) => { const i = STAGE_ORDER.indexOf(s); return i < 0 ? STAGE_ORDER.length : i; };
 const groupTitle = (m) => `${m.stage?.endsWith('tiebreaker') ? 'Tiebreaker ' : ''}${m.group ? `Group ${m.group}` : ''}`.trim();
 /** Round tabs for a match list: [{ key, label, groups: [{ title, matches }] }], bracket order. */
@@ -97,6 +107,8 @@ export function stageTabs(matches) {
 /** [a, b] score numbers, or null when the score is missing or not N-N. */
 export const scorePair = (m) => (m.score && /^\d+-\d+$/.test(m.score) ? m.score.split('-') : null);
 export const scoreText = (m) => { const p = scorePair(m); return p ? `${p[0]}–${p[1]}` : m.score ?? '?–?'; };
+/** Winner's score first: "2-1" for a 1-2 catalog score when player[1] won. Raw score when it is not N-N or there is no winner. */
+export const winnerScore = (m) => { const p = scorePair(m); const w = m.players.indexOf(m.winner); return p && w >= 0 ? `${p[w]}-${p[1 - w]}` : m.score ?? null; };
 
 /** Race of side i when every known game agrees, else null (never the player's usual race). */
 export function sideRace(match, i) {
@@ -108,7 +120,7 @@ export const copyCount = (m) => m.games.reduce((n, g) => n + (g.copies ?? []).le
 
 /** Plain-word quality labels (letter grades stay visible but small). */
 export const GRADE_WORDS = { A: 'Original', B: 'Re-encode', C: 'Degraded', D: 'Damaged', X: 'Footage lost' };
-export const COPY_KINDS = { 'ogn-official': 'Original broadcast', 'ogn-ai-upscale': 'AI upscale', 'fan-upload': 'Fan upload', torrent: 'Torrent', other: 'Other copy' };
+export { COPY_KINDS, kindLabel } from './kinds.js';
 
 /** "41:25" when the grade note states a length; null otherwise (never guessed). */
 export const lengthOf = (c) => c.grade_note?.match(/(\d{1,2}:\d{2}(?::\d{2})?) long/)?.[1] ?? null;
@@ -118,36 +130,77 @@ export function embedOf(url, segment = null) {
   let u;
   try { u = new URL(url); } catch { return null; }
   const h = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+  const start = segment ? segment.start.split(':').reduce((s, n) => s * 60 + Number(n), 0) : 0;
   const id = h === 'youtube.com' ? u.searchParams.get('v') : h === 'youtu.be' ? u.pathname.slice(1) : null;
-  if (id && /^[\w-]{11}$/.test(id)) {
-    const start = segment ? segment.start.split(':').reduce((s, n) => s * 60 + Number(n), 0) : 0;
-    return `https://www.youtube-nocookie.com/embed/${id}${start ? `?start=${start}` : ''}`;
-  }
+  if (id && /^[\w-]{11}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}${start ? `?start=${start}` : ''}`;
   const item = h === 'archive.org' && u.pathname.match(/^\/details\/([^/]+)/)?.[1];
-  return item ? `https://archive.org/embed/${item}` : null;
+  return item ? `https://archive.org/embed/${item}${start ? `?start=${start}` : ''}` : null;
 }
 
-/** "YouTube" or the host name, for "Open on ..." links. */
-export const siteName = (url) => (['youtube.com', 'youtu.be'].includes(host(url)) ? 'YouTube' : host(url));
+/** Match that follows `match` in its event: date, then bracket order, then id. Dated matches never lead to undated ones. */
+export function nextMatchOf(match) {
+  const order = (a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || stageRank(stageTabOf(a)) - stageRank(stageTabOf(b)) || a.id.localeCompare(b.id);
+  const inEvent = catalog.matches.filter((m) => m.event === match.event).sort(order);
+  const next = inEvent[inEvent.findIndex((m) => m.id === match.id) + 1] ?? null;
+  return match.date && next && !next.date ? null : next;
+}
+
+/** "YouTube" (any YouTube host: www, m., music., youtu.be) or the host name, for "Open on ..." links. */
+export const siteName = (url) => (/(^|\.)(youtube\.com|youtu\.be)$/.test(host(url)) ? 'YouTube' : host(url));
 
 /** Latest known match date among rows, '' when none is dated. */
 const latestDate = (rows) => rows.reduce((max, r) => (r.match.date && r.match.date > max ? r.match.date : max), '');
 const byDateDesc = (a, b) => (b.match.date ?? '').localeCompare(a.match.date ?? '') || a.match.id.localeCompare(b.match.id) || a.game.set - b.game.set;
 
+const gameRowIndex = (keysOf) => {
+  const idx = new Map();
+  for (const match of catalog.matches) {
+    for (const game of match.games) {
+      for (const key of new Set(keysOf(match, game))) {
+        if (!idx.has(key)) idx.set(key, []);
+        idx.get(key).push({ match, game });
+      }
+    }
+  }
+  return idx;
+};
+// Built once on first use, so a player or map page costs its own games, not a scan of every match.
+let byPlayer; let byMap;
+const rowsOfPlayer = (id) => (byPlayer ??= gameRowIndex((m) => m.players)).get(id) ?? [];
+const rowsOnMap = (id) => (byMap ??= gameRowIndex((_, g) => [g.map].filter(Boolean))).get(id) ?? [];
+
 /**
- * Games matching `pick(match, game)`, grouped by event. Groups: latest known match date desc, then
- * year desc, then id. Rows inside a group: match date desc, undated last.
+ * Game rows grouped by event. Groups: latest known match date desc, then year desc, then id. Rows inside a group: match date desc, undated last.
  * [{ event, rows: [{ match, game }] }]
  */
-export function gamesGroupedByEvent(pick) {
-  const rows = catalog.matches.flatMap((match) => match.games.filter((g) => pick(match, g)).map((game) => ({ match, game })));
+function groupByEvent(rows) {
+  const buckets = new Map();
+  for (const r of rows) {
+    if (!buckets.has(r.match.event)) buckets.set(r.match.event, []);
+    buckets.get(r.match.event).push(r);
+  }
   return events
-    .map((event) => ({ event, rows: rows.filter((r) => r.match.event === event.id).sort(byDateDesc) }))
-    .filter((grp) => grp.rows.length)
+    .filter((event) => buckets.has(event.id))
+    .map((event) => ({ event, rows: buckets.get(event.id).sort(byDateDesc) }))
     .sort((a, b) => (b.event.year ?? 0) - (a.event.year ?? 0) || latestDate(b.rows).localeCompare(latestDate(a.rows)) || a.event.id.localeCompare(b.event.id));
 }
-export const gamesOfPlayer = (id) => gamesGroupedByEvent((m) => m.players.includes(id));
-export const gamesOnMap = (id) => gamesGroupedByEvent((_, g) => g.map === id);
+export const gamesOfPlayer = (id) => groupByEvent(rowsOfPlayer(id));
+export const gamesOnMap = (id) => groupByEvent(rowsOnMap(id));
+
+/** Groups flattened to one ordered list of { event, match, game } rows (what gets paged). */
+export const flattenGroups = (groups) => groups.flatMap((g) => g.rows.map((r) => ({ event: g.event, ...r })));
+/** Inverse of flattenGroups for one page: consecutive rows of the same event share a group. */
+export function regroup(rows) {
+  const groups = [];
+  for (const r of rows) {
+    if (groups.at(-1)?.event.id !== r.event.id) groups.push({ event: r.event, rows: [] });
+    groups.at(-1).rows.push({ match: r.match, game: r.game });
+  }
+  return groups;
+}
+
+/** Matches in the order the event page lists them: bracket rounds, then groups inside a round. */
+export const matchesInRoundOrder = (matches) => stageTabs(matches).flatMap((t) => t.groups.flatMap((g) => g.matches));
 
 /** Where a ref lives on the site. */
 export function refHref(type, record) {
@@ -160,5 +213,5 @@ export function refHref(type, record) {
 export function labelOf(type, r) {
   if (type !== 'match') return r.name ?? r.title ?? r.id;
   const eventName = events.find((e) => e.id === r.event)?.name ?? r.event;
-  return `${nameOf(r.players?.[0])} vs ${nameOf(r.players?.[1])} · ${eventName}`;
+  return `${r.players.map(shownName).join(' vs ')} · ${eventName}`;
 }
