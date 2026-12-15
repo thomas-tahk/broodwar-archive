@@ -28,6 +28,17 @@ function metaUrls(html) {
   return urls;
 }
 
+function canonicalOf(html) {
+  for (const [tag] of html.matchAll(/<link\b[^>]*>/g)) {
+    if (tag.match(/\brel="([^"]*)"/)?.[1] === 'canonical') return tag.match(/\bhref="([^"]*)"/)?.[1];
+  }
+}
+
+function ownUrl(relFile, root) {
+  const rel = relFile.split(path.sep).join('/');
+  return root + (rel === 'index.html' ? '' : rel.replace(/(^|\/)index\.html$/, '$1'));
+}
+
 function checkPage(file, dist, root, base) {
   const problems = [];
   const html = fs.readFileSync(file, 'utf8');
@@ -36,6 +47,9 @@ function checkPage(file, dist, root, base) {
   for (const u of meta) {
     if (!u.startsWith(root)) problems.push(`${file}: canonical/og URL not under ${root}: ${u}`);
   }
+  const canonical = canonicalOf(html);
+  const own = ownUrl(path.relative(dist, file), root);
+  if (canonical?.startsWith(root) && canonical !== own) problems.push(`${file}: canonical is not the page's own URL ${own}: ${canonical}`);
   for (const [, raw] of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) {
     if (/^(?:mailto:|tel:|data:|javascript:|#)/.test(raw)) continue;
     const url = new URL(raw, pageUrl);

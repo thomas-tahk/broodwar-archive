@@ -53,6 +53,7 @@ const cases = {
     ['fixture-league.yaml', 'completeness', /field is missing/],
     ['final.yaml', 'completeness', /field is missing/],
   ],
+  'numeric-player-id': [['123.yaml', 'id', /collides with the players index page 123/]],
   'misplaced-file': [['alpha-copy.yml', '(file location)', /wrong place/]],
 };
 
