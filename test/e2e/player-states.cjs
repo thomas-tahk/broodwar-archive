@@ -97,7 +97,7 @@ async function drive(browser, w, h) {
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--font-render-hinting=none'] });
   for (const [w, h] of [[375, 812], [1440, 900]]) await drive(browser, w, h);
   await browser.close();
   console.log(process.exitCode ? 'player-states FAILED' : 'player-states ok', out);
